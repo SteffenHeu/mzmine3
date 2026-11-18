@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2004-2023 The MZmine Development Team
+ * Copyright (c) 2004-2026 The mzmine Development Team
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -47,7 +47,9 @@ public final class MassSpectrometerWizardParameters extends WizardStepParameters
    */
   public static final WizardMassDetectorParameter massDetectorOption = new WizardMassDetectorParameter(
       "Noise threshold", """
-      TOF-MS usually uses an absolute noise level and FTMS uses the 'factor of the lowest signal' mass detector.""",
+      TOF-MS usually uses an absolute noise level and FTMS uses the 'factor of the lowest signal' mass detector.
+      IMS data with frame spectra and accumulation times (e.g., TIMS) can use 'factor of lowest signal (IMS)', \
+      which scales a file-wide lowest signal by each frame's accumulation time.""",
       MassDetectorWizardOptions.values(),
       true,
       new WizardMassDetectorNoiseLevels(MassDetectorWizardOptions.ABSOLUTE_NOISE_LEVEL, 0, 0));

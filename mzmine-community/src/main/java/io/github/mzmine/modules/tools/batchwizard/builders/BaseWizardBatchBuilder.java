@@ -25,7 +25,6 @@
 
 package io.github.mzmine.modules.tools.batchwizard.builders;
 
-import static io.github.mzmine.modules.tools.batchwizard.subparameters.MassDetectorWizardOptions.FACTOR_OF_LOWEST_SIGNAL;
 
 import com.google.common.collect.Range;
 import io.github.mzmine.datamodel.AbundanceMeasure;
@@ -1091,7 +1090,7 @@ public abstract class BaseWizardBatchBuilder extends WizardBatchBuilder {
   protected void makeAndAddImportTask(final BatchQueue q) {
 
     // turn advanced off but still set the noise levels etc
-    boolean denormalize = massDetectorOption.getValueType() == FACTOR_OF_LOWEST_SIGNAL;
+    boolean denormalize = massDetectorOption.getValueType().usesNoiseFactor();
     var advancedParameters = AdvancedSpectraImportParameters.create(
         massDetectorOption.getValueType(), getNoiseLevelForMsLevel(1), getNoiseLevelForMsLevel(2),
         null, ScanSelection.ALL_SCANS, denormalize);
@@ -1128,7 +1127,8 @@ public abstract class BaseWizardBatchBuilder extends WizardBatchBuilder {
           yield massDetectorOption.getMs1NoiseLevel();
         }
       }
-      case FACTOR_OF_LOWEST_SIGNAL -> msLevel >= 2 ? massDetectorOption.getMsnNoiseLevel()
+      case FACTOR_OF_LOWEST_SIGNAL, FACTOR_OF_LOWEST_SIGNAL_IMS ->
+          msLevel >= 2 ? massDetectorOption.getMsnNoiseLevel()
           : massDetectorOption.getMs1NoiseLevel();
     };
   }
@@ -1150,7 +1150,8 @@ public abstract class BaseWizardBatchBuilder extends WizardBatchBuilder {
 
     final Boolean isDia = steps.get(WizardPart.WORKFLOW)
         .map(w -> w instanceof WorkflowDiaWizardParameters).orElse(false);
-    boolean denormalize = massDetectorOption.getValueType() == FACTOR_OF_LOWEST_SIGNAL && !isDia;
+    // decision: TIMS is trap-based, so MSn is denormalized like for the other factor detector
+    boolean denormalize = massDetectorOption.getValueType().usesNoiseFactor() && !isDia;
     param.setParameter(MassDetectionParameters.denormalizeMSnScans, denormalize);
 
     param.setParameter(MassDetectionParameters.dataFiles,

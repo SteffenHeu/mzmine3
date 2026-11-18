@@ -49,6 +49,11 @@ public class WizardMassDetectorComponent extends
 
   private final TextField txtMs1 = new TextField("");
   private final TextField txtMsn = new TextField("");
+  /**
+   * True while values are set programmatically (presets, loading), only user switches apply the IMS
+   * default factors
+   */
+  private boolean settingValue;
 
   public WizardMassDetectorComponent(MassDetectorWizardOptions[] options,
       WizardMassDetectorNoiseLevels defaultValue) {
@@ -69,6 +74,14 @@ public class WizardMassDetectorComponent extends
 
     setCenter(pane);
     comboBox.valueProperty().addListener((observable, oldValue, newValue) -> {
+      // a user switch from absolute intensities to the IMS factors would keep e.g. 500 as factor
+      if (!settingValue && newValue == MassDetectorWizardOptions.FACTOR_OF_LOWEST_SIGNAL_IMS && (
+          oldValue == null || !oldValue.usesNoiseFactor())) {
+        setValue(new WizardMassDetectorNoiseLevels(newValue,
+            MassDetectorWizardOptions.IMS_DEFAULT_MS1_FACTOR,
+            MassDetectorWizardOptions.IMS_DEFAULT_MSN_FACTOR));
+        return;
+      }
 
       try {
         WizardMassDetectorNoiseLevels full = getValue();
@@ -102,21 +115,27 @@ public class WizardMassDetectorComponent extends
   }
 
   public void setValue(WizardMassDetectorNoiseLevels value) {
-    this.value = value;
-    super.setValue(value);
-    if (value == null) {
-      txtMs1.setText("");
-      txtMsn.setText("");
-      return;
+    final boolean wasSettingValue = settingValue;
+    settingValue = true;
+    try {
+      this.value = value;
+      super.setValue(value);
+      if (value == null) {
+        txtMs1.setText("");
+        txtMsn.setText("");
+        return;
+      }
+      comboBox.setValue(value.getValueType());
+      txtMs1.setText(format(value.getMs1NoiseLevel()));
+      txtMsn.setText(format(value.getMsnNoiseLevel()));
+    } finally {
+      settingValue = wasSettingValue;
     }
-    comboBox.setValue(value.getValueType());
-    txtMs1.setText(format(value.getMs1NoiseLevel()));
-    txtMsn.setText(format(value.getMsnNoiseLevel()));
   }
 
   private String format(double v) {
     NumberFormat form =
-        comboBox.getValue() == MassDetectorWizardOptions.FACTOR_OF_LOWEST_SIGNAL ? factorFormat
+        comboBox.getValue() != null && comboBox.getValue().usesNoiseFactor() ? factorFormat
             : MZmineCore.getConfiguration().getGuiFormats().intensityFormat();
     return form.format(v);
   }

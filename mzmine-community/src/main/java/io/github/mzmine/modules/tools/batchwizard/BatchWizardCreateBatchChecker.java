@@ -36,8 +36,14 @@ import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
 import io.github.mzmine.modules.io.import_rawdata_all.AllSpectralDataImportParameters;
 import io.github.mzmine.modules.io.import_rawdata_all.ImportFile;
 import io.github.mzmine.modules.tools.batchwizard.subparameters.DataImportWizardParameters;
+import io.github.mzmine.modules.tools.batchwizard.builders.BaseWizardBatchBuilder;
 import io.github.mzmine.modules.tools.batchwizard.subparameters.FilterWizardParameters;
+import io.github.mzmine.modules.tools.batchwizard.subparameters.IonMobilityWizardParameters;
+import io.github.mzmine.modules.tools.batchwizard.subparameters.MassDetectorWizardOptions;
+import io.github.mzmine.modules.tools.batchwizard.subparameters.MassSpectrometerWizardParameters;
 import io.github.mzmine.modules.tools.batchwizard.subparameters.WizardStepParameters;
+import io.github.mzmine.modules.tools.batchwizard.subparameters.custom_parameters.WizardMassDetectorNoiseLevels;
+import io.github.mzmine.util.RawDataFileTypeDetector;
 import io.github.mzmine.modules.visualization.projectmetadata.SampleType;
 import io.github.mzmine.modules.visualization.projectmetadata.SampleTypeFilter;
 import io.github.mzmine.modules.visualization.projectmetadata.io.ProjectMetadataReader;
@@ -151,9 +157,36 @@ public class BatchWizardCreateBatchChecker {
       checkSampleFilterValid();
       checkMinSamplesAnyGroup();
       checkRsdQcFilter();
+      checkImsMassDetector();
       warningsChecked = true;
     }
     return warnings;
+  }
+
+  /**
+   * The IMS factor of lowest detector calibrates on MS1 frame spectra with accumulation times. Warn
+   * if IMS is off or a file type has no frame spectra, mass detection would fail on these files.
+   */
+  private void checkImsMassDetector() {
+    final WizardMassDetectorNoiseLevels detector = getValue(sequenceSteps.get(WizardPart.MS),
+        MassSpectrometerWizardParameters.massDetectorOption);
+    if (detector == null
+        || detector.getValueType() != MassDetectorWizardOptions.FACTOR_OF_LOWEST_SIGNAL_IMS) {
+      return;
+    }
+    final Boolean imsActive = getValue(sequenceSteps.get(WizardPart.IMS),
+        IonMobilityWizardParameters.imsActive);
+    final boolean allFrameSpectra = Arrays.stream(dataFiles)
+        .map(RawDataFileTypeDetector::detectDataFileType)
+        .allMatch(type -> type != null && BaseWizardBatchBuilder.hasImsFrameSpectra(type));
+    if (Boolean.TRUE.equals(imsActive) && allFrameSpectra) {
+      return;
+    }
+    warnings.add("""
+        The noise threshold '%s' requires ion mobility data with frame spectra and accumulation \
+        times (e.g., TIMS). Mass detection will fail for other data.""".formatted(
+        MassDetectorWizardOptions.FACTOR_OF_LOWEST_SIGNAL_IMS));
+    warnings.add("");
   }
 
   private void checkMetadataTableValid() {

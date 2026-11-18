@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2004-2024 The MZmine Development Team
+ * Copyright (c) 2004-2026 The mzmine Development Team
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -28,17 +28,51 @@ package io.github.mzmine.modules.tools.batchwizard.subparameters;
 import io.github.mzmine.modules.dataprocessing.featdet_massdetection.MassDetectors;
 import io.github.mzmine.modules.dataprocessing.featdet_massdetection.auto.AutoMassDetectorParameters;
 import io.github.mzmine.modules.dataprocessing.featdet_massdetection.factor_of_lowest.FactorOfLowestMassDetectorParameters;
+import io.github.mzmine.modules.dataprocessing.featdet_massdetection.tims.FactorOfLowestImsMassDetectorParameters;
 import io.github.mzmine.parameters.ParameterSet;
 import io.github.mzmine.parameters.parametertypes.submodules.ValueWithParameters;
+import org.jetbrains.annotations.NotNull;
 
 public enum MassDetectorWizardOptions {
-  ABSOLUTE_NOISE_LEVEL, FACTOR_OF_LOWEST_SIGNAL;
+  ABSOLUTE_NOISE_LEVEL, FACTOR_OF_LOWEST_SIGNAL, FACTOR_OF_LOWEST_SIGNAL_IMS;
+
+  /**
+   * Default MS1 factor when switching to {@link #FACTOR_OF_LOWEST_SIGNAL_IMS}
+   */
+  public static final double IMS_DEFAULT_MS1_FACTOR = 5d;
+  /**
+   * Default MS2..MSn factor when switching to {@link #FACTOR_OF_LOWEST_SIGNAL_IMS}
+   */
+  public static final double IMS_DEFAULT_MSN_FACTOR = 2.5d;
 
   @Override
   public String toString() {
     return switch (this) {
       case ABSOLUTE_NOISE_LEVEL -> "Absolute intensity";
       case FACTOR_OF_LOWEST_SIGNAL -> "Factor of lowest signal";
+      case FACTOR_OF_LOWEST_SIGNAL_IMS -> "Factor of lowest signal (IMS)";
+    };
+  }
+
+  /**
+   * @return true if the noise levels are factors of a lowest signal instead of intensities
+   */
+  public boolean usesNoiseFactor() {
+    return switch (this) {
+      case ABSOLUTE_NOISE_LEVEL -> false;
+      case FACTOR_OF_LOWEST_SIGNAL, FACTOR_OF_LOWEST_SIGNAL_IMS -> true;
+    };
+  }
+
+  /**
+   * The IMS detector calibrates on the whole file, so it cannot run during import.
+   *
+   * @return the option to use for mass detection during import
+   */
+  public @NotNull MassDetectorWizardOptions forImport() {
+    return switch (this) {
+      case ABSOLUTE_NOISE_LEVEL, FACTOR_OF_LOWEST_SIGNAL -> this;
+      case FACTOR_OF_LOWEST_SIGNAL_IMS -> FACTOR_OF_LOWEST_SIGNAL;
     };
   }
 
@@ -46,7 +80,20 @@ public enum MassDetectorWizardOptions {
     return switch (this) {
       case ABSOLUTE_NOISE_LEVEL -> createAutoMassDetector(noise);
       case FACTOR_OF_LOWEST_SIGNAL -> createFactorOfLowestMassDetector(noise);
+      case FACTOR_OF_LOWEST_SIGNAL_IMS -> createFactorOfLowestImsMassDetector(noise);
     };
+  }
+
+  /**
+   * @param noiseFactor factor of the accumulation-time calibrated lowest signal
+   * @return the IMS factor of lowest detector with its parameters
+   */
+  private @NotNull ValueWithParameters<MassDetectors> createFactorOfLowestImsMassDetector(
+      final double noiseFactor) {
+    final ParameterSet param = MassDetectors.FACTOR_OF_LOWEST_IMS.getModuleParameters()
+        .cloneParameterSet();
+    param.setParameter(FactorOfLowestImsMassDetectorParameters.noiseFactor, noiseFactor);
+    return new ValueWithParameters<>(MassDetectors.FACTOR_OF_LOWEST_IMS, param);
   }
 
   private ValueWithParameters<MassDetectors> createAutoMassDetector(double noise) {

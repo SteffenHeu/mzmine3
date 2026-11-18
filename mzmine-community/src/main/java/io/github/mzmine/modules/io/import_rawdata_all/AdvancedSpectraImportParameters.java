@@ -87,15 +87,16 @@ public class AdvancedSpectraImportParameters extends SimpleParameterSet {
     params.getParameter(AdvancedSpectraImportParameters.scanFilter)
         .setValue(scanFilter.isActiveFilter(), scanFilter);
     params.setParameter(AdvancedSpectraImportParameters.denormalizeMSnScans, denormMsnScans);
-    // create centroid mass detectors
+    // create centroid mass detectors, import only supports spectrum-local detectors
+    final MassDetectorWizardOptions importDetector = detector.forImport();
     if (ms1NoiseLevel != null) {
-      var mdParam = detector.createMassDetectorParameters(ms1NoiseLevel);
+      var mdParam = importDetector.createMassDetectorParameters(ms1NoiseLevel);
       params.getParameter(AdvancedSpectraImportParameters.msMassDetection).getEmbeddedParameter()
           .setValue(mdParam.value(), mdParam.parameters());
 
     }
     if (ms2NoiseLevel != null) {
-      var mdParam = detector.createMassDetectorParameters(ms2NoiseLevel);
+      var mdParam = importDetector.createMassDetectorParameters(ms2NoiseLevel);
       params.getParameter(AdvancedSpectraImportParameters.ms2MassDetection).getEmbeddedParameter()
           .setValue(mdParam.value(), mdParam.parameters());
     }

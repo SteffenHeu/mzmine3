@@ -119,13 +119,17 @@ public final class ParameterEstimators {
       @NotNull ParameterEstimationContext context) {
     final MassDetectorWizardOptions type = context.massDetectorType();
     final double[] edges = context.analysis().edgeIntensities();
-    final boolean factor = type == MassDetectorWizardOptions.FACTOR_OF_LOWEST_SIGNAL;
+    final boolean factor = type.usesNoiseFactor();
     final DoubleSearchDomain bounds = factor ? new DoubleSearchDomain(3d, 15d, SearchScale.LINEAR)
         : new DoubleSearchDomain(edges.length == 0 ? 10d : quantile(edges, 0.05),
             edges.length == 0 ? 1E6d : quantile(edges, 0.95), SearchScale.LOGARITHMIC);
+    // the IMS detector keeps its MS1/MSn factor ratio (5 / 2.5)
+    final double msnDivisor = type == MassDetectorWizardOptions.FACTOR_OF_LOWEST_SIGNAL_IMS ?
+        MassDetectorWizardOptions.IMS_DEFAULT_MS1_FACTOR
+            / MassDetectorWizardOptions.IMS_DEFAULT_MSN_FACTOR : 2.5;
     final MappedSearchDomain<WizardMassDetectorNoiseLevels> domain = new MappedSearchDomain<>(
         bounds, WizardMassDetectorNoiseLevels::getMs1NoiseLevel,
-        value -> new WizardMassDetectorNoiseLevels(type, value, value / 2.5));
+        value -> new WizardMassDetectorNoiseLevels(type, value, value / msnDivisor));
     if (!factor && edges.length == 0) {
       return new ParameterEstimate<>(
           context.preset(WizardPart.MS, MassSpectrometerWizardParameters.massDetectorOption),
