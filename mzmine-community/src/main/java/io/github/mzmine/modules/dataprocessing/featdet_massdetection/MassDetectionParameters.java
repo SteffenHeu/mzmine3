@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2004-2025 The mzmine Development Team
+ * Copyright (c) 2004-2026 The mzmine Development Team
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -105,6 +105,34 @@ public class MassDetectionParameters extends SimpleParameterSet {
   }
 
   /**
+   * Mirrors the runtime requirements of the IMS factor of lowest detector: calibration needs at
+   * least one MS1 frame with an accumulation time, thresholds need one on every selected frame.
+   *
+   * @param file          the file to check
+   * @param scanSelection the frames that are processed
+   * @return true if the file can be calibrated and all selected frames have accumulation times
+   */
+  private static boolean hasAccumulationTimes(final @NotNull RawDataFile file,
+      final @NotNull ScanSelection scanSelection) {
+    if (!(file instanceof IMSRawDataFile imsFile)) {
+      return false;
+    }
+    final var frames = imsFile.getFrames();
+    return frames.stream().anyMatch(
+        frame -> frame.getMSLevel() == 1 && isValidAccumulationTime(frame.getInjectionTime()))
+        && frames.stream().filter(scanSelection::matches)
+        .allMatch(frame -> isValidAccumulationTime(frame.getInjectionTime()));
+  }
+
+  /**
+   * @param time accumulation time in ms
+   * @return true if the time is finite and positive
+   */
+  private static boolean isValidAccumulationTime(final @Nullable Float time) {
+    return time != null && Float.isFinite(time) && time > 0;
+  }
+
+  /**
    * Check how many scans and frames there are with profile and centroided data.
    */
   private static @NotNull ScanCheckResult getScanCheckResult(RawDataFile[] selectedFiles,
@@ -152,10 +180,11 @@ public class MassDetectionParameters extends SimpleParameterSet {
     // check if denormalize was selected that it matches to the mass detection algorithm
     boolean denorm = getValue(denormalizeMSnScans);
     boolean illegalDenormalizeMassDetectorCombo =
-        denorm && !(detector == MassDetectors.FACTOR_OF_LOWEST);
+        denorm && detector != MassDetectors.FACTOR_OF_LOWEST
+            && detector != MassDetectors.FACTOR_OF_LOWEST_IMS;
     if (illegalDenormalizeMassDetectorCombo) {
-      errorMessages.add("Spectral denormalization is currently only supported by the "
-          + "Factor of the lowest mass detector; selected: " + detector);
+      errorMessages.add("Spectral denormalization requires %s or %s. Selected: %s".formatted(
+          MassDetectors.FACTOR_OF_LOWEST, MassDetectors.FACTOR_OF_LOWEST_IMS, detector));
       return false;
     }
 
@@ -172,10 +201,23 @@ public class MassDetectionParameters extends SimpleParameterSet {
       return superCheck;
     }
 
+    final ScanSelection scanSel = getParameter(scanSelection).getValue();
+    if (detector == MassDetectors.FACTOR_OF_LOWEST_IMS) {
+      final String filesWithoutTimes = Arrays.stream(selectedFiles)
+          .filter(file -> !hasAccumulationTimes(file, scanSel)).map(RawDataFile::getName)
+          .collect(Collectors.joining("; "));
+      if (!filesWithoutTimes.isEmpty()) {
+        errorMessages.add("""
+            %s requires IMS files with accumulation times on at least one MS1 frame and on \
+            all selected frames. Missing in: %s""".formatted(MassDetectors.FACTOR_OF_LOWEST_IMS,
+            filesWithoutTimes));
+        return false;
+      }
+    }
+
     // Do an additional check for centroid/continuous data and show a
     // warning if there is a potential problem
     long numCentroided = 0, numProfile = 0;
-    final ScanSelection scanSel = getParameter(scanSelection).getValue();
     final SelectedScanTypes scanTypes = getValue(MassDetectionParameters.scanTypes);
     final ScanCheckResult result = getScanCheckResult(selectedFiles, scanSel, scanTypes);
 

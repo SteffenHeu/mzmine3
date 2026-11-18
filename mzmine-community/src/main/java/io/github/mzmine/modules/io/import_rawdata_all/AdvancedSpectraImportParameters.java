@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2004-2025 The mzmine Development Team
+ * Copyright (c) 2004-2026 The mzmine Development Team
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -12,6 +12,7 @@
  *
  * The above copyright notice and this permission notice shall be
  * included in all copies or substantial portions of the Software.
+ *
  * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
  * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
  * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
@@ -50,12 +51,12 @@ public class AdvancedSpectraImportParameters extends SimpleParameterSet {
   public static final OptionalParameter<ModuleOptionsEnumComboParameter<MassDetectors>> msMassDetection = new OptionalParameter<>(
       new ModuleOptionsEnumComboParameter<>("MS1 detector (Advanced)",
           "Algorithm to use on MS1 scans for mass detection and its parameters",
-          MassDetectors.FACTOR_OF_LOWEST), false);
+          MassDetectors.forImport(), MassDetectors.FACTOR_OF_LOWEST), false);
 
   public static final OptionalParameter<ModuleOptionsEnumComboParameter<MassDetectors>> ms2MassDetection = new OptionalParameter<>(
       new ModuleOptionsEnumComboParameter<>("MS2 detector (Advanced)",
           "Algorithm to use on MS2 scans for mass detection and its parameters",
-          MassDetectors.FACTOR_OF_LOWEST), false);
+          MassDetectors.forImport(), MassDetectors.FACTOR_OF_LOWEST), false);
 
   public static final BooleanParameter denormalizeMSnScans = new BooleanParameter(
       "Denormalize fragment scans (traps)", """

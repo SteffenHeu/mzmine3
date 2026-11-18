@@ -1,0 +1,161 @@
+/*
+ * Copyright (c) 2004-2026 The mzmine Development Team
+ *
+ * Permission is hereby granted, free of charge, to any person
+ * obtaining a copy of this software and associated documentation
+ * files (the "Software"), to deal in the Software without
+ * restriction, including without limitation the rights to use,
+ * copy, modify, merge, publish, distribute, sublicense, and/or sell
+ * copies of the Software, and to permit persons to whom the
+ * Software is furnished to do so, subject to the following
+ * conditions:
+ *
+ * The above copyright notice and this permission notice shall be
+ * included in all copies or substantial portions of the Software.
+ *
+ * THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
+ * EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES
+ * OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND
+ * NONINFRINGEMENT. IN NO EVENT SHALL THE AUTHORS OR COPYRIGHT
+ * HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER LIABILITY,
+ * WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING
+ * FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
+ * OTHER DEALINGS IN THE SOFTWARE.
+ */
+
+package io.github.mzmine.modules.dataprocessing.featdet_massdetection;
+
+import io.github.mzmine.datamodel.MobilityScan;
+import io.github.mzmine.datamodel.Scan;
+import io.github.mzmine.javafx.mvci.FxUpdateTask;
+import io.github.mzmine.main.ConfigService;
+import io.github.mzmine.modules.dataprocessing.featdet_massdetection.tims.FactorOfLowestImsMassDetector;
+import io.github.mzmine.modules.visualization.spectra.simplespectra.SpectraPlot;
+import io.github.mzmine.modules.visualization.spectra.simplespectra.SpectraVisualizerTab;
+import io.github.mzmine.modules.visualization.spectra.simplespectra.datasets.MassListDataSet;
+import io.github.mzmine.modules.visualization.spectra.simplespectra.datasets.MzIntensityDataSet;
+import io.github.mzmine.modules.visualization.spectra.simplespectra.renderers.ContinuousRenderer;
+import io.github.mzmine.util.color.ColorUtils;
+import java.awt.Color;
+import java.util.List;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
+
+/**
+ * Runs the mass detection of the {@link MassDetectorSetupDialog} preview off the GUI thread, like
+ * the {@link MassDetectionTask}, and adds the centroids and the preprocessed (e.g., smoothed)
+ * series to the plot afterwards. Some detectors scan the whole raw file before the first spectrum
+ * (e.g., the MS1 frame calibration of the IMS factor-of-lowest detector).
+ */
+class MassDetectorPreviewUpdateTask extends FxUpdateTask<SpectraPlot> {
+
+  static final String NAME = "Mass detection preview";
+
+  private final @Nullable MassDetector massDetector;
+  private final @NotNull Scan scan;
+
+  private double @Nullable [][] mzValues;
+  private @Nullable String errorMessage;
+  private double @Nullable [] preprocessedMzs;
+  private double @Nullable [] preprocessedIntensities;
+
+  /**
+   * @param plot             the preview plot that already shows the scan
+   * @param massDetector     detector created from the current parameters, null for invalid
+   *                         parameters (adds nothing but replaces older previews)
+   * @param previousDetector detector of the previous preview, hands over its per file cache, or
+   *                         null
+   * @param scan             the scan shown in the plot
+   */
+  MassDetectorPreviewUpdateTask(@NotNull final SpectraPlot plot,
+      @Nullable final MassDetector massDetector, @Nullable final MassDetector previousDetector,
+      @NotNull final Scan scan) {
+    super(NAME, plot);
+    this.massDetector = massDetector;
+    // Hand off the cache before debouncing. A superseded preview may never run.
+    if (massDetector instanceof FactorOfLowestImsMassDetector current
+        && previousDetector instanceof FactorOfLowestImsMassDetector previous) {
+      current.takeOverFileCache(previous);
+    }
+    this.scan = scan;
+  }
+
+  @Override
+  protected void process() {
+    if (massDetector == null) {
+      return;
+    }
+    try {
+      mzValues = massValues(massDetector, scan);
+    } catch (IllegalArgumentException e) {
+      errorMessage = e.getMessage();
+      return;
+    }
+
+    // If the detector preprocessed (e.g. smoothed) the intensities, show that series as a line so
+    // the user can see what maximum and edge detection ran on.
+    if (massDetector instanceof PreprocessedIntensitiesProvider provider) {
+      final double[] preprocessed = provider.getLastPreprocessedIntensities();
+      if (preprocessed != null && preprocessed.length == scan.getNumberOfDataPoints()) {
+        final double[] mzs = new double[preprocessed.length];
+        for (int i = 0; i < mzs.length; i++) {
+          mzs[i] = scan.getMzValue(i);
+        }
+        preprocessedMzs = mzs;
+        preprocessedIntensities = preprocessed;
+      }
+    }
+  }
+
+  /**
+   * Mobility scans are centroided like in the {@link MassDetectionTask}: all mobility scans of the
+   * frame at once. Only the centroids of the selected mobility scan are returned.
+   *
+   * @return [mzs, intensities] of the scan
+   */
+  private static double @NotNull [][] massValues(@NotNull final MassDetector massDetector,
+      @NotNull final Scan scan) {
+    if (!(scan instanceof MobilityScan mobilityScan)) {
+      return massDetector.getMassValues(scan);
+    }
+    final List<double[][]> values = massDetector.getMobilityScanMassValues(
+        mobilityScan.getFrame().getMobilityScans());
+    if (massDetector instanceof PreprocessedIntensitiesProvider) {
+      // the frame path leaves the preprocessed intensities of the last mobility scan, redo the
+      // selected scan for the smoothed series
+      massDetector.getMassValues(scan);
+    }
+    return values.get(mobilityScan.getMobilityScanNumber());
+  }
+
+  @Override
+  protected void updateGuiModel() {
+    if (errorMessage != null) {
+      model.setTitle(null, errorMessage);
+      return;
+    }
+    if (mzValues == null) {
+      return;
+    }
+    if (preprocessedMzs != null && preprocessedIntensities != null) {
+      final MzIntensityDataSet preprocessedDataSet = new MzIntensityDataSet("Smoothed",
+          preprocessedMzs, preprocessedIntensities);
+      final Color preprocessedColor = ColorUtils.getContrastPaletteColorAWT(
+          scan.getDataFile().getColorAWT(), ConfigService.getDefaultColorPalette());
+      model.addDataSet(preprocessedDataSet, preprocessedColor, false,
+          new ContinuousRenderer(preprocessedColor, false), false, true);
+    }
+    model.addDataSet(new MassListDataSet(mzValues[0], mzValues[1]), SpectraVisualizerTab.peaksColor,
+        false, true);
+  }
+
+  @Override
+  public @NotNull String getTaskDescription() {
+    return "Mass detection preview of " + scan;
+  }
+
+  @Override
+  public double getFinishedPercentage() {
+    return 0;
+  }
+}

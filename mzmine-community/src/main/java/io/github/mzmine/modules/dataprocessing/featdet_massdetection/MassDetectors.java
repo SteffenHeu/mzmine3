@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2004-2025 The mzmine Development Team
+ * Copyright (c) 2004-2026 The mzmine Development Team
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -31,6 +31,7 @@ import io.github.mzmine.modules.dataprocessing.featdet_massdetection.exactmass.E
 import io.github.mzmine.modules.dataprocessing.featdet_massdetection.factor_of_lowest.FactorOfLowestMassDetector;
 import io.github.mzmine.modules.dataprocessing.featdet_massdetection.local_max.LocalMaxMassDetector;
 import io.github.mzmine.modules.dataprocessing.featdet_massdetection.recursive.RecursiveMassDetector;
+import io.github.mzmine.modules.dataprocessing.featdet_massdetection.tims.FactorOfLowestImsMassDetector;
 import io.github.mzmine.modules.dataprocessing.featdet_massdetection.wavelet.WaveletMassDetector;
 import io.github.mzmine.parameters.ParameterSet;
 import io.github.mzmine.parameters.parametertypes.submodules.ModuleOptionsEnum;
@@ -69,12 +70,13 @@ public enum MassDetectors implements ModuleOptionsEnum<MassDetector> {
   /**
    *
    */
-  WAVELET;
+  WAVELET, FACTOR_OF_LOWEST_IMS;
 
   @Override
   public Class<? extends MassDetector> getModuleClass() {
     return switch (this) {
       case FACTOR_OF_LOWEST -> FactorOfLowestMassDetector.class;
+      case FACTOR_OF_LOWEST_IMS -> FactorOfLowestImsMassDetector.class;
       case AUTO -> AutoMassDetector.class;
       case CENTROID -> CentroidMassDetector.class;
       case EXACT -> ExactMassDetector.class;
@@ -87,6 +89,7 @@ public enum MassDetectors implements ModuleOptionsEnum<MassDetector> {
   @Override
   public String toString() {
     return switch (this) {
+      case FACTOR_OF_LOWEST_IMS -> "Factor of lowest signal (IMS)";
       case FACTOR_OF_LOWEST -> "Factor of lowest signal";
       case AUTO -> "Auto";
       case CENTROID -> "Centroid";
@@ -101,6 +104,7 @@ public enum MassDetectors implements ModuleOptionsEnum<MassDetector> {
   public String getStableId() {
     // do not change these values for load save
     return switch (this) {
+      case FACTOR_OF_LOWEST_IMS -> "factor_of_lowest_ims";
       case FACTOR_OF_LOWEST -> "Factor of lowest signal";
       case AUTO -> "Auto";
       case CENTROID -> "Centroid";
@@ -113,16 +117,24 @@ public enum MassDetectors implements ModuleOptionsEnum<MassDetector> {
 
   public boolean usesCentroidData() {
     return switch (this) {
-      case CENTROID, FACTOR_OF_LOWEST, AUTO -> true;
+      case CENTROID, FACTOR_OF_LOWEST, FACTOR_OF_LOWEST_IMS, AUTO -> true;
       case EXACT, LOCAL_MAX, RECURSIVE, WAVELET -> false;
     };
   }
 
   public boolean usesProfileData() {
     return switch (this) {
-      case CENTROID -> false;
+      case CENTROID, FACTOR_OF_LOWEST_IMS -> false;
       case EXACT, LOCAL_MAX, RECURSIVE, WAVELET, FACTOR_OF_LOWEST, AUTO -> true;
     };
+  }
+
+  /**
+   * @return detectors that can process spectra before the full file is available
+   */
+  public static MassDetectors @NotNull [] forImport() {
+    return Arrays.stream(values()).filter(option -> option != FACTOR_OF_LOWEST_IMS)
+        .toArray(MassDetectors[]::new);
   }
 
   /**
