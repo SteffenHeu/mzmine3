@@ -44,7 +44,8 @@ public class MzMLExportParameters extends SimpleParameterSet {
       new DirectoryParameter("Folder", "Select a folder");
 
   public static final ComboParameter<ScanDataType> spectra = new ComboParameter<>("Spectral data",
-      "Export raw scan signals or detected mass lists. For IMS, this applies to each mobility scan.",
+      "Export raw scan signals or detected mass lists. IMS frames combine the mobility scans and "
+          + "are omitted when the selected data contains no mobility peaks.",
       ScanDataType.values(), ScanDataType.RAW);
 
   public MzMLExportParameters() {

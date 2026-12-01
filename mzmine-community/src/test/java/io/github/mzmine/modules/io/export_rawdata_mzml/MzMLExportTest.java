@@ -179,6 +179,52 @@ class MzMLExportTest {
   }
 
   @Test
+  void skipsFramesWithEmptyMobilityMassLists() throws Exception {
+    final var file = new IMSRawDataFileImpl("mobility", null, null);
+    final Path output = temp.resolve("mass-lists.mzML");
+    addFrameWithMassList(file, 1, new double[2][0]);
+    addFrameWithMassList(file, 2, new double[][]{{101}, {4}});
+    final var read = roundTrip(file, ScanDataType.MASS_LIST, output);
+    Assertions.assertEquals(1, read.getNumOfScans());
+    final var frame = Assertions.assertInstanceOf(Frame.class, read.getScan(0));
+    Assertions.assertEquals(2f, frame.getRetentionTime());
+    Assertions.assertEquals(101d, frame.getMobilityScan(0).getMzValue(0));
+    final var xpath = XPathFactory.newDefaultInstance().newXPath();
+    Assertions.assertEquals("1", xpath.evaluate(
+        "count(//*[local-name()='spectrum' and @id='scan=2' and @index='0' and @defaultArrayLength='1'])",
+        new InputSource(output.toUri().toString())));
+  }
+
+  @Test
+  void preservesDestinationWhenAllMobilityMassListsAreEmpty() throws Exception {
+    final var file = new IMSRawDataFileImpl("mobility", null, null);
+    addFrameWithMassList(file, 1, new double[2][0]);
+    final Path output = Files.writeString(temp.resolve("output.mzML"), "existing");
+    final var task = new MzMLExportTask(file, output.toFile(), ScanDataType.MASS_LIST, Instant.now());
+    task.run();
+    Assertions.assertEquals(TaskStatus.ERROR, task.getStatus());
+    Assertions.assertTrue(task.getErrorMessage().contains("No spectra to export"));
+    Assertions.assertEquals("existing", Files.readString(output));
+  }
+
+  /**
+   * @param file destination for the test frame
+   * @param id source frame number and retention time
+   * @param massList m/z and intensity arrays for the single mobility scan
+   */
+  private static void addFrameWithMassList(@NotNull final IMSRawDataFileImpl file, final int id,
+      final double @NotNull [][] massList) {
+    final var frame = new SimpleFrame(file, id, 1, id, new double[]{999}, new double[]{1},
+        MassSpectrumType.CENTROIDED, PolarityType.POSITIVE, "", Range.closed(50d, 1000d),
+        MobilityType.TIMS, null, null);
+    frame.setMobilities(new double[]{1.2});
+    frame.setMobilityScans(List.of(new BuildingMobilityScan(0, new double[]{100}, new double[]{7},
+        MassSpectrumType.CENTROIDED)), false);
+    frame.getMobilityScanStorage().setMassLists(null, List.<double[][]>of(massList));
+    file.addScan(frame);
+  }
+
+  @Test
   void failedMassListExportPreservesDestination() throws Exception {
     final var file = new RawDataFileImpl("profile", null, null);
     file.addScan(new SimpleScan(file, 1, 1, 1f, null, new double[]{50}, new double[]{12},
@@ -231,7 +277,7 @@ class MzMLExportTest {
 
   @Test
   @EnabledOnOs(OS.WINDOWS)
-  void exportsEmptyAndPopulatedAgilentFrames() throws Exception {
+  void exportsOnlyPopulatedAgilentFrames() throws Exception {
     importFile("rawdatafiles/additional/agilent/ImsSynth_AllIons.d");
     final var file = ProjectService.getProject().getCurrentRawDataFiles().getFirst();
     final Path output = temp.resolve("export.mzML");
@@ -241,15 +287,13 @@ class MzMLExportTest {
     final var lengths = XPathFactory.newDefaultInstance().newXPath().evaluateExpression(
         "//*[local-name()='spectrum']/@defaultArrayLength", new InputSource(output.toUri().toString()),
         XPathNodes.class);
-    Assertions.assertEquals(frames.size(), lengths.size());
-    for (int i = 0; i < frames.size(); i++) {
-      Assertions.assertEquals(frames.get(i).getTotalMobilityScanRawDataPoints(),
+    Assertions.assertTrue(populated.size() < frames.size());
+    Assertions.assertEquals(populated.size(), lengths.size());
+    for (int i = 0; i < populated.size(); i++) {
+      Assertions.assertEquals(populated.get(i).getTotalMobilityScanRawDataPoints(),
           Integer.parseInt(lengths.get(i).getNodeValue()));
     }
-    // The mzML importer currently skips combined frames without mobility coordinates.
-    final var readPopulated = read.getScans().stream().map(Frame.class::cast)
-        .filter(f -> f.getTotalMobilityScanRawDataPoints() > 0).toList();
-    assertScanMetadata(populated, readPopulated);
+    assertScanMetadata(populated, read.getScans());
   }
 
   /**
@@ -311,7 +355,9 @@ class MzMLExportTest {
         Assertions.assertTrue(indexedIds.add(offsets.group(1)), "Duplicate spectrum ID in index");
         Assertions.assertTrue(ascii.startsWith("<spectrum id=\"" + offsets.group(1) + "\"", Integer.parseInt(offsets.group(2))));
       }
-      Assertions.assertEquals(file.getNumOfScans(), indexedIds.size());
+      final var xpath = XPathFactory.newDefaultInstance().newXPath();
+      Assertions.assertEquals(Integer.toString(indexedIds.size()), xpath.evaluate(
+          "string(//*[local-name()='spectrumList']/@count)", new InputSource(output.toUri().toString())));
     }
     MZmineTestUtil.cleanProject();
     importFile(output.toString());

@@ -1,6 +1,7 @@
 package io.github.mzmine.modules.io.export_rawdata_mzml;
 
 import io.github.mzmine.datamodel.RawDataFile;
+import io.github.mzmine.datamodel.Scan;
 import io.github.mzmine.datamodel.data_access.EfficientDataAccess.ScanDataType;
 import io.github.mzmine.datamodel.features.ModularDataModel;
 import io.github.mzmine.datamodel.features.rawfiletypes.AcquisitionSoftwareType;
@@ -36,8 +37,10 @@ final class MzMLExportHeader extends MzMLExportXml {
   /**
    * @param file source of the acquisition and instrument metadata
    * @param source selected processing state of the exported signals
+   * @param scans spectra included in the exported run
    */
-  void write(@NotNull final RawDataFile file, @NotNull final ScanDataType source) throws XMLStreamException {
+  void write(@NotNull final RawDataFile file, @NotNull final ScanDataType source,
+      @NotNull final List<Scan> scans) throws XMLStreamException {
     final var meta = file.getFileMetadata();
     start("cvList", "count", "2");
     start("cv", "id", "MS", "fullName", "Proteomics Standards Initiative Mass Spectrometry Ontology",
@@ -48,10 +51,11 @@ final class MzMLExportHeader extends MzMLExportXml {
     end();
     start("fileDescription");
     start("fileContent");
-    if (file.getNumOfScans(1) > 0) {
+    final long ms1 = scans.stream().filter(scan -> scan.getMSLevel() == 1).count();
+    if (ms1 > 0) {
       cv("MS:1000579");
     }
-    if (file.getNumOfScans() > file.getNumOfScans(1)) {
+    if (scans.size() > ms1) {
       cv("MS:1000580");
     }
     cv("MS:1000776");

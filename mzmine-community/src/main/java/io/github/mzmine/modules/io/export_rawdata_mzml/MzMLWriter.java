@@ -20,6 +20,7 @@ import java.nio.ByteOrder;
 import java.security.DigestOutputStream;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
+import java.util.ArrayList;
 import java.util.Base64;
 import java.util.HashSet;
 import java.util.HexFormat;
@@ -27,7 +28,7 @@ import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.function.BooleanSupplier;
-import java.util.function.IntConsumer;
+import java.util.function.DoubleConsumer;
 import java.util.zip.DeflaterOutputStream;
 import javax.xml.stream.XMLOutputFactory;
 import javax.xml.stream.XMLStreamException;
@@ -63,26 +64,41 @@ final class MzMLWriter extends MzMLExportXml {
    * @param file source acquisition
    * @param source signal representation to export
    * @param canceled returns true to abandon the temporary output
-   * @param progress receives the number of spectra written
+   * @param progress receives the fraction of selected spectra written
    */
   void write(@NotNull final RawDataFile file, @NotNull final ScanDataType source,
-      @NotNull final BooleanSupplier canceled, @NotNull final IntConsumer progress)
+      @NotNull final BooleanSupplier canceled, @NotNull final DoubleConsumer progress)
       throws XMLStreamException, IOException {
-    final List<Scan> scans = List.copyOf(file.getScans());
-    final long[] offsets = new long[scans.size()];
-    final var numbers = HashSet.<Integer>newHashSet(scans.size());
-    final boolean useScanNumbers = scans.stream().mapToInt(Scan::getScanNumber)
-        .allMatch(n -> n >= 0 && numbers.add(n));
-    for (int i = 0; i < scans.size(); i++) {
-      final Scan scan = scans.get(i);
-      spectrumIds.put(scan, "scan=" + (useScanNumbers ? scan.getScanNumber() : i + 1));
-    }
     try {
+      final List<Scan> scans = new ArrayList<>(file.getNumOfScans());
+      for (final Scan scan : file.getScans()) {
+        if (canceled.getAsBoolean()) {
+          return;
+        }
+        if (scan instanceof Frame frame && MzMLPeaks.mobilityPointCount(frame, source) == 0) {
+          // PASEF acquisitions remain unsupported even if their fragment frames have no peaks.
+          framePrecursor(frame);
+          continue;
+        }
+        scans.add(scan);
+      }
+      if (scans.isEmpty()) {
+        throw new IllegalArgumentException("No spectra to export for " + file.getName()
+            + " with the selected spectral data.");
+      }
+      final long[] offsets = new long[scans.size()];
+      final var numbers = HashSet.<Integer>newHashSet(scans.size());
+      final boolean useScanNumbers = scans.stream().mapToInt(Scan::getScanNumber)
+          .allMatch(n -> n >= 0 && numbers.add(n));
+      for (int i = 0; i < scans.size(); i++) {
+        final Scan scan = scans.get(i);
+        spectrumIds.put(scan, "scan=" + (useScanNumbers ? scan.getScanNumber() : i + 1));
+      }
       xml.writeStartDocument("UTF-8", "1.0");
       start("indexedmzML");
       xml.writeDefaultNamespace("http://psi.hupo.org/ms/mzml");
       start("mzML", "id", "mzmine_run", "version", "1.1.0");
-      new MzMLExportHeader(xml).write(file, source);
+      new MzMLExportHeader(xml).write(file, source, scans);
       start("spectrumList", "count", Integer.toString(scans.size()), "defaultDataProcessingRef", "export");
       for (int i = 0; i < scans.size(); i++) {
         if (canceled.getAsBoolean()) {
@@ -91,7 +107,7 @@ final class MzMLWriter extends MzMLExportXml {
         final Scan scan = scans.get(i);
         offsets[i] = offset();
         spectrum(scan, i, source);
-        progress.accept(i + 1);
+        progress.accept((i + 1d) / scans.size());
       }
       end();
       end();

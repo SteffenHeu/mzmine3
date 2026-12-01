@@ -14,6 +14,18 @@ record MzMLPeaks(double @NotNull [] mz, double @NotNull [] intensity, double @Nu
                  @NotNull MassSpectrumType type) {
 
   /**
+   * @param frame frame containing the mobility scans
+   * @param source selected signal representation
+   * @return number of mobility-resolved points in the combined spectrum
+   */
+  static int mobilityPointCount(@NotNull final Frame frame, @NotNull final ScanDataType source) {
+    return switch (source) {
+      case RAW -> frame.getTotalMobilityScanRawDataPoints();
+      case MASS_LIST -> frame.getTotalMobilityScanMassListDataPoints();
+    };
+  }
+
+  /**
    * @param scan ordinary spectrum or IMS frame
    * @param source source of paired m/z and intensity values
    * @return the selected signals and, for a frame, one mobility coordinate per signal
@@ -22,8 +34,7 @@ record MzMLPeaks(double @NotNull [] mz, double @NotNull [] intensity, double @Nu
     final boolean massList = source == ScanDataType.MASS_LIST;
     if (scan instanceof Frame frame) {
       final var storage = frame.getMobilityScanStorage();
-      final int count = massList ? storage.getMassListTotalNumPoints()
-          : frame.getTotalMobilityScanRawDataPoints();
+      final int count = mobilityPointCount(frame, source);
       final double[] mz = new double[count];
       final double[] intensity = new double[count];
       final double[] mobility = new double[count];

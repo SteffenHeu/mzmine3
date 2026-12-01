@@ -51,7 +51,7 @@ public class MzMLExportTask extends AbstractTask {
 
   private final File outFilename;
   private final ScanDataType spectra;
-  private volatile int scansWritten;
+  private volatile double mzmlProgress;
 
   private volatile MSDKMethod<?> msdkMethod;
 
@@ -91,7 +91,7 @@ public class MzMLExportTask extends AbstractTask {
    */
   public double getFinishedPercentage() {
     if ((msdkMethod == null) || (msdkMethod.getFinishedPercentage() == null)) {
-      return scansWritten / (double) Math.max(1, dataFile.getNumOfScans());
+      return mzmlProgress;
     }
     return msdkMethod.getFinishedPercentage().doubleValue();
   }
@@ -118,7 +118,7 @@ public class MzMLExportTask extends AbstractTask {
         final Path temporary = Files.createTempFile(folder, ".mzmine-", ".mzML");
         try {
           try (final var out = new BufferedOutputStream(Files.newOutputStream(temporary))) {
-            new MzMLWriter(out).write(dataFile, spectra, this::isCanceled, n -> scansWritten = n);
+            new MzMLWriter(out).write(dataFile, spectra, this::isCanceled, progress -> mzmlProgress = progress);
           }
           if (isCanceled()) {
             return;
