@@ -66,6 +66,7 @@ public class BuildingMobilityScanStorage {
   // frame information
   private final int msLevel;
   private final float retentionTime;
+  private final @Nullable Float injectionTime;
   private final @NotNull MassSpectrumType spectrumType;
   private final @NotNull PolarityType polarity;
   private final String scanDefinition;
@@ -111,6 +112,7 @@ public class BuildingMobilityScanStorage {
     // extract some values for the frame from the first mob scan
     msLevel = firstScan.getMSLevel();
     retentionTime = firstScan.getRetentionTime();
+    injectionTime = firstScan.getInjectionTime();
     // maybe always centroid? the frame will always be calculated
     spectrumType = firstScan.getSpectrumType();
     polarity = firstScan.getPolarity();
@@ -139,6 +141,7 @@ public class BuildingMobilityScanStorage {
     // extract some values for the frame from the scan
     msLevel = mergedScan.getMSLevel();
     retentionTime = mergedScan.getRetentionTime();
+    injectionTime = mergedScan.getInjectionTime();
     // maybe always centroid? the frame will always be calculated
     this.spectrumType = spectrumType;
     polarity = mergedScan.getPolarity();
@@ -283,10 +286,16 @@ public class BuildingMobilityScanStorage {
     return scanningMZRange;
   }
 
-  public SimpleFrame createFrame(final IMSRawDataFileImpl newImsFile, final int frameNumber) {
-    MobilityType mobilityType = mobilityScans.getFirst().mobilityType();
+  /**
+   * @param newImsFile destination file
+   * @param frameNumber assigned frame number
+   * @return the frame with its acquisition metadata
+   */
+  public @NotNull SimpleFrame createFrame(@NotNull final IMSRawDataFileImpl newImsFile,
+      final int frameNumber) {
+    final MobilityType mobilityType = mobilityScans.getFirst().mobilityType();
     return new SimpleFrame(newImsFile, frameNumber, getMsLevel(), getRetentionTime(), null, null,
         getSpectrumType(), getPolarity(), getScanDefinition(), getScanningMZRange(), mobilityType,
-        null, null);
+        null, injectionTime);
   }
 }
