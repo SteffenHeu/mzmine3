@@ -34,6 +34,7 @@ import io.github.mzmine.datamodel.features.rawfiletypes.IonSourcesType;
 import io.github.mzmine.datamodel.features.rawfiletypes.MassAnalyzersType;
 import io.github.mzmine.datamodel.features.rawfiletypes.RawFileMetadataTypes;
 import io.github.mzmine.datamodel.features.rawfiletypes.SampleNameType;
+import io.github.mzmine.datamodel.features.rawfiletypes.SourceFileSha1Type;
 import io.github.mzmine.datamodel.features.types.DataType;
 import io.github.mzmine.datamodel.features.types.abstr.StringListType;
 import io.github.mzmine.datamodel.features.types.abstr.StringType;
@@ -41,6 +42,7 @@ import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLCVParam;
 import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLTags;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Objects;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
@@ -67,11 +69,11 @@ public final class MzMLFileMetadataMapper {
           findInstrumentModel(cvParams, header.resolveUserParams(configuration)));
 
       setIfAbsent(metadata, IonSourcesType.class,
-          componentNames(header, configuration.getSources()));
+          componentNames(header, configuration, configuration.getSources(), "source"));
       setIfAbsent(metadata, MassAnalyzersType.class,
-          componentNames(header, configuration.getAnalyzers()));
+          componentNames(header, configuration, configuration.getAnalyzers(), "analyzer"));
       setIfAbsent(metadata, DetectorsType.class,
-          componentNames(header, configuration.getDetectors()));
+          componentNames(header, configuration, configuration.getDetectors(), "detector"));
 
       // decision: only the software referenced by the instrument configuration is the acquisition
       // software. Other entries are often converters like ProteoWizard.
@@ -85,6 +87,8 @@ public final class MzMLFileMetadataMapper {
     final MzMLParamContainer sourceFile = header.getDefaultSourceFile();
     if (sourceFile != null) {
       setByAccession(header.resolveCvParams(sourceFile), metadata);
+      setIfAbsent(metadata, SourceFileSha1Type.class, MzMLParamContainer.findUserParamValue(
+          header.resolveUserParams(sourceFile), "original acquisition source SHA-1"));
     }
 
     final MzMLParamContainer sample = header.getSample();
@@ -161,10 +165,15 @@ public final class MzMLFileMetadataMapper {
   }
 
   /**
-   * @return names of all value less cvParams of all components in order, or null if empty
+   * @param header source of referenced parameter groups
+   * @param configuration instrument configuration containing the components
+   * @param components components in acquisition order
+   * @param tag component name used when only a free-text description is available
+   * @return component names in instrument order, or null when unspecified
    */
   private static @Nullable List<String> componentNames(@NotNull final MzMLHeaderMetadata header,
-      @NotNull final List<MzMLParamContainer> components) {
+      @NotNull final MzMLInstrumentConfiguration configuration,
+      @NotNull final List<MzMLParamContainer> components, @NotNull final String tag) {
     final List<String> names = new ArrayList<>();
     for (final MzMLParamContainer component : components) {
       for (final MzMLCVParam param : header.resolveCvParams(component)) {
@@ -172,6 +181,16 @@ public final class MzMLFileMetadataMapper {
           param.getName().ifPresent(names::add);
         }
       }
+      final String description = MzMLParamContainer.findUserParamValue(
+          header.resolveUserParams(component), tag);
+      if (description != null) {
+        names.add(description);
+      }
+    }
+    if (components.isEmpty()) {
+      // mzML requires a complete componentList. Partial configurations use named descriptions.
+      header.resolveUserParams(configuration).stream().filter(param -> tag.equals(param.name()))
+          .map(MzMLUserParam::value).filter(Objects::nonNull).forEach(names::add);
     }
     return names.isEmpty() ? null : List.copyOf(names);
   }

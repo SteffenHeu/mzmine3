@@ -25,10 +25,16 @@
 
 package io.github.mzmine.modules.io.export_rawdata_mzml;
 
+import io.github.mzmine.datamodel.data_access.EfficientDataAccess.ScanDataType;
 import io.github.mzmine.parameters.Parameter;
+import io.github.mzmine.parameters.impl.IonMobilitySupport;
 import io.github.mzmine.parameters.impl.SimpleParameterSet;
+import io.github.mzmine.parameters.parametertypes.ComboParameter;
 import io.github.mzmine.parameters.parametertypes.filenames.DirectoryParameter;
 import io.github.mzmine.parameters.parametertypes.selectors.RawDataFilesParameter;
+import java.util.Map;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
 public class MzMLExportParameters extends SimpleParameterSet {
 
@@ -37,8 +43,37 @@ public class MzMLExportParameters extends SimpleParameterSet {
   public static final DirectoryParameter fileName =
       new DirectoryParameter("Folder", "Select a folder");
 
+  public static final ComboParameter<ScanDataType> spectra = new ComboParameter<>("Spectral data",
+      "Export raw scan signals or detected mass lists. For IMS, this applies to each mobility scan.",
+      ScanDataType.values(), ScanDataType.RAW);
+
   public MzMLExportParameters() {
-    super(new Parameter[] {dataFiles, fileName});
+    super(new Parameter[] {dataFiles, fileName, spectra});
   }
 
+  @Override
+  public void handleLoadedParameters(@NotNull final Map<String, Parameter<?>> loadedParams,
+      final int loadedVersion) {
+    super.handleLoadedParameters(loadedParams, loadedVersion);
+    if (!loadedParams.containsKey(spectra.getName())) {
+      setParameter(spectra, ScanDataType.RAW);
+    }
+  }
+
+  @Override
+  public @NotNull IonMobilitySupport getIonMobilitySupport() {
+    return IonMobilitySupport.SUPPORTED;
+  }
+
+  @Override
+  public int getVersion() {
+    return 2;
+  }
+
+  @Override
+  public @Nullable String getVersionMessage(final int version) {
+    return version == 2
+        ? "Exports acquisition metadata and combined ion mobility frames. Existing batches export raw scans."
+        : null;
+  }
 }

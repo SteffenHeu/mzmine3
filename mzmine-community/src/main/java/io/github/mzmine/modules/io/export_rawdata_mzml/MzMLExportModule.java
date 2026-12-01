@@ -45,7 +45,7 @@ public class MzMLExportModule implements MZmineProcessingModule {
 
   private static final String MODULE_NAME = "Raw data export";
   private static final String MODULE_DESCRIPTION =
-      "This module exports raw data files from your MZmine project into various formats";
+      "Export raw scans or mass lists with acquisition metadata to indexed mzML.";
 
   @Override
   public @NotNull String getName() {
@@ -59,22 +59,17 @@ public class MzMLExportModule implements MZmineProcessingModule {
 
   @Override
   @NotNull
-  public ExitCode runModule(final @NotNull MZmineProject project, @NotNull ParameterSet parameters,
-      @NotNull Collection<Task> tasks, @NotNull Instant moduleCallDate) {
+  public ExitCode runModule(final @NotNull MZmineProject project, @NotNull final ParameterSet parameters,
+      @NotNull final Collection<Task> tasks, @NotNull final Instant moduleCallDate) {
 
-    String extension = "mzML";
-
-    File folder = parameters.getParameter(MzMLExportParameters.fileName).getValue();
-    if (!folder.isDirectory())
-      folder = folder.getParentFile();
-
-    RawDataFile[] dataFile = parameters.getParameter(MzMLExportParameters.dataFiles).getValue()
+    final File selectedFolder = parameters.getValue(MzMLExportParameters.fileName);
+    final File folder = selectedFolder.isFile() ? selectedFolder.getParentFile() : selectedFolder;
+    final RawDataFile[] files = parameters.getValue(MzMLExportParameters.dataFiles)
         .getMatchingRawDataFiles();
-
-    for (RawDataFile r : dataFile) {
-      File fullName = FileAndPathUtil.getRealFilePath(folder, r.getName(), extension);
-      Task newTask = new MzMLExportTask(r, fullName, moduleCallDate);
-      tasks.add(newTask);
+    final var source = parameters.getValue(MzMLExportParameters.spectra);
+    for (final RawDataFile file : files) {
+      final File output = FileAndPathUtil.getRealFilePath(folder, file.getName(), "mzML");
+      tasks.add(new MzMLExportTask(file, output, source, moduleCallDate));
     }
     return ExitCode.OK;
   }

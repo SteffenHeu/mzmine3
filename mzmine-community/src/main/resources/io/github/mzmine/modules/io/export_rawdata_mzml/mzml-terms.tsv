@@ -1,0 +1,681 @@
+# PSI-MS 4.2.18 (https://github.com/HUPO-PSI/psi-ms-CV), CC BY 4.0.
+# Export terms and descendants of instrument model, ionization type, inlet type, analyzer and detector.
+MS:1000002	sample name
+MS:1000007	inlet type
+MS:1000008	ionization type
+MS:1000016	scan start time
+MS:1000026	detector type
+MS:1000031	instrument model
+MS:1000035	peak picking
+MS:1000040	m/z
+MS:1000041	charge state
+MS:1000045	collision energy
+MS:1000055	continuous flow fast atom bombardment
+MS:1000056	direct inlet
+MS:1000057	electrospray inlet
+MS:1000058	flow injection analysis
+MS:1000059	inductively coupled plasma
+MS:1000060	infusion
+MS:1000061	jet separator
+MS:1000062	membrane separator
+MS:1000063	moving belt
+MS:1000064	moving wire
+MS:1000065	open split
+MS:1000066	particle beam
+MS:1000067	reservoir
+MS:1000068	septum
+MS:1000069	thermospray inlet
+MS:1000070	atmospheric pressure chemical ionization
+MS:1000071	chemical ionization
+MS:1000073	electrospray ionization
+MS:1000074	fast atom bombardment ionization
+MS:1000075	matrix-assisted laser desorption ionization
+MS:1000078	axial ejection linear ion trap
+MS:1000079	fourier transform ion cyclotron resonance
+MS:1000080	magnetic sector
+MS:1000081	quadrupole
+MS:1000082	quadrupole ion trap
+MS:1000083	radial ejection linear ion trap
+MS:1000084	time-of-flight
+MS:1000107	channeltron
+MS:1000108	conversion dynode electron multiplier
+MS:1000109	conversion dynode photomultiplier
+MS:1000110	daly detector
+MS:1000111	electron multiplier tube
+MS:1000112	faraday cup
+MS:1000113	focal plane array
+MS:1000114	microchannel plate detector
+MS:1000115	multi-collector
+MS:1000116	photomultiplier
+MS:1000121	SCIEX instrument model
+MS:1000122	Bruker Daltonics instrument model
+MS:1000123	IonSpec instrument model
+MS:1000124	Shimadzu instrument model
+MS:1000125	Thermo Finnigan instrument model
+MS:1000126	Waters instrument model
+MS:1000127	centroid spectrum
+MS:1000128	profile spectrum
+MS:1000129	negative scan
+MS:1000130	positive scan
+MS:1000131	number of detector counts
+MS:1000133	collision-induced dissociation
+MS:1000139	4000 QTRAP
+MS:1000140	4700 Proteomics Analyzer
+MS:1000141	apex IV
+MS:1000142	apex Q
+MS:1000143	API 150EX
+MS:1000144	API 150EX Prep
+MS:1000145	API 2000
+MS:1000146	API 3000
+MS:1000147	API 4000
+MS:1000148	autoflex II
+MS:1000149	autoflex TOF/TOF
+MS:1000150	Auto Spec Ultima NT
+MS:1000151	BioTOF II
+MS:1000152	BioTOF-Q
+MS:1000153	DELTA plusAdvantage
+MS:1000154	DELTAplusXP
+MS:1000156	esquire 4000
+MS:1000157	esquire 6000
+MS:1000158	explorer
+MS:1000159	GCT
+MS:1000160	HCT
+MS:1000161	HCTplus
+MS:1000162	HiRes ESI
+MS:1000163	HiRes MALDI
+MS:1000164	IsoPrime
+MS:1000165	IsoProbe
+MS:1000166	IsoProbe T
+MS:1000167	LCQ Advantage
+MS:1000168	LCQ Classic
+MS:1000169	LCQ Deca XP Plus
+MS:1000170	M@LDI L
+MS:1000171	M@LDI LR
+MS:1000172	MAT253
+MS:1000173	MAT900XP
+MS:1000174	MAT900XP Trap
+MS:1000175	MAT95XP
+MS:1000176	MAT95XP Trap
+MS:1000177	microflex
+MS:1000178	microTOF LC
+MS:1000179	neptune
+MS:1000180	NG-5400
+MS:1000181	OMEGA
+MS:1000182	OMEGA-2001
+MS:1000183	OmniFlex
+MS:1000184	Platform ICP
+MS:1000185	PolarisQ
+MS:1000186	proteomics solution 1
+MS:1000187	Q TRAP
+MS:1000188	Q-Tof micro
+MS:1000189	Q-Tof Ultima
+MS:1000190	QSTAR
+MS:1000191	quattro micro
+MS:1000192	Quattro Ultima
+MS:1000193	Surveyor MSQ
+MS:1000194	SymBiot I
+MS:1000195	SymBiot XVI
+MS:1000196	TEMPUS TOF
+MS:1000197	TRACE DSQ
+MS:1000198	TRITON
+MS:1000199	TSQ Quantum
+MS:1000200	ultima
+MS:1000201	ultraflex
+MS:1000202	ultraflex TOF/TOF
+MS:1000203	Voyager-DE PRO
+MS:1000204	Voyager-DE STR
+MS:1000227	multiphoton ionization
+MS:1000239	atmospheric pressure matrix-assisted laser desorption ionization
+MS:1000240	atmospheric pressure ionization
+MS:1000247	desorption ionization
+MS:1000248	direct insertion probe
+MS:1000249	direct liquid introduction
+MS:1000250	electron capture dissociation
+MS:1000253	electron multiplier
+MS:1000254	electrostatic energy analyzer
+MS:1000255	flowing afterglow
+MS:1000257	field desorption
+MS:1000258	field ionization
+MS:1000259	glow discharge ionization
+MS:1000264	ion trap
+MS:1000271	Negative Ion chemical ionization
+MS:1000272	neutralization reionization mass spectrometry
+MS:1000273	photoionization
+MS:1000274	pyrolysis mass spectrometry
+MS:1000276	resonance enhanced multiphoton ionization
+MS:1000278	surface enhanced laser desorption ionization
+MS:1000279	surface enhanced neat desorption
+MS:1000285	total ion current
+MS:1000291	linear ion trap
+MS:1000345	array detector
+MS:1000346	conversion dynode
+MS:1000347	dynode
+MS:1000348	focal plane collector
+MS:1000349	ion-to-photon detector
+MS:1000350	point collector
+MS:1000351	postacceleration detector
+MS:1000380	adiabatic ionization
+MS:1000381	associative ionization
+MS:1000382	atmospheric pressure photoionization
+MS:1000383	autodetachment
+MS:1000384	autoionization
+MS:1000385	charge exchange ionization
+MS:1000386	chemi-ionization
+MS:1000387	desorption/ionization on silicon
+MS:1000388	dissociative ionization
+MS:1000389	electron ionization
+MS:1000393	laser desorption ionization
+MS:1000395	liquid secondary ionization
+MS:1000396	membrane inlet
+MS:1000397	microelectrospray
+MS:1000398	nanoelectrospray
+MS:1000399	penning ionization
+MS:1000400	plasma desorption ionization
+MS:1000402	secondary ionization
+MS:1000403	soft ionization
+MS:1000404	spark ionization
+MS:1000405	surface-assisted laser desorption ionization
+MS:1000406	surface ionization
+MS:1000407	thermal ionization
+MS:1000408	vertical ionization
+MS:1000422	beam-type collision-induced dissociation
+MS:1000443	mass analyzer type
+MS:1000446	fast ion bombardment
+MS:1000447	LTQ
+MS:1000448	LTQ FT
+MS:1000449	LTQ Orbitrap
+MS:1000450	LXQ
+MS:1000467	1200 series LC/MSD SL
+MS:1000468	6110 Quadrupole LC/MS
+MS:1000469	6120A Quadrupole LC/MS
+MS:1000470	6130 Quadrupole LC/MS
+MS:1000471	6140 Quadrupole LC/MS
+MS:1000472	6210 Time-of-Flight LC/MS
+MS:1000473	6310 Ion Trap LC/MS
+MS:1000474	6320 Ion Trap LC/MS
+MS:1000475	6330 Ion Trap LC/MS
+MS:1000476	6340 Ion Trap LC/MS
+MS:1000477	6410 Triple Quadrupole LC/MS
+MS:1000478	1200 series LC/MSD VL
+MS:1000483	Thermo Fisher Scientific instrument model
+MS:1000484	orbitrap
+MS:1000485	nanospray inlet
+MS:1000488	Hitachi instrument model
+MS:1000489	Varian instrument model
+MS:1000490	Agilent instrument model
+MS:1000491	Dionex instrument model
+MS:1000492	Thermo Electron instrument model
+MS:1000493	Finnigan MAT instrument model
+MS:1000494	Thermo Scientific instrument model
+MS:1000495	Applied Biosystems instrument model
+MS:1000500	scan window upper limit
+MS:1000501	scan window lower limit
+MS:1000504	base peak m/z
+MS:1000505	base peak intensity
+MS:1000511	ms level
+MS:1000512	filter string
+MS:1000514	m/z array
+MS:1000515	intensity array
+MS:1000523	64-bit float
+MS:1000526	Waters raw format
+MS:1000527	highest observed m/z
+MS:1000528	lowest observed m/z
+MS:1000529	instrument serial number
+MS:1000544	Conversion to mzML
+MS:1000554	LCQ Deca
+MS:1000555	LTQ Orbitrap Discovery
+MS:1000556	LTQ Orbitrap XL
+MS:1000557	LTQ FT Ultra
+MS:1000558	GC Quantum
+MS:1000562	ABI WIFF format
+MS:1000563	Thermo RAW format
+MS:1000564	PSI mzData format
+MS:1000566	ISB mzXML format
+MS:1000574	zlib compression
+MS:1000578	LCQ Fleet
+MS:1000579	MS1 spectrum
+MS:1000580	MSn spectrum
+MS:1000584	mzML format
+MS:1000586	contact name
+MS:1000598	electron transfer dissociation
+MS:1000602	Shimadzu MALDI-TOF instrument model
+MS:1000603	Shimadzu Scientific Instruments instrument model
+MS:1000604	LCMS-IT-TOF
+MS:1000605	LCMS-2010EV
+MS:1000606	LCMS-2010A
+MS:1000607	AXIMA CFR MALDI-TOF
+MS:1000608	AXIMA-QIT
+MS:1000609	AXIMA-CFR plus
+MS:1000610	AXIMA Performance MALDI-TOF/TOF
+MS:1000611	AXIMA Confidence MALDI-TOF
+MS:1000612	AXIMA Assurance Linear MALDI-TOF
+MS:1000621	photodiode array detector
+MS:1000622	Surveyor PDA
+MS:1000623	Accela PDA
+MS:1000624	inductive detector
+MS:1000632	Q-Tof Premier
+MS:1000634	DSQ
+MS:1000635	ITQ 700
+MS:1000636	ITQ 900
+MS:1000637	ITQ 1100
+MS:1000638	LTQ XL ETD
+MS:1000639	LTQ Orbitrap XL ETD
+MS:1000640	DFS
+MS:1000641	DSQ II
+MS:1000642	MALDI LTQ XL
+MS:1000643	MALDI LTQ Orbitrap
+MS:1000644	TSQ Quantum Access
+MS:1000645	Element XR
+MS:1000646	Element 2
+MS:1000647	Element GD
+MS:1000648	GC IsoLink
+MS:1000649	Exactive
+MS:1000651	3200 QTRAP
+MS:1000652	4800 Plus MALDI TOF/TOF
+MS:1000653	API 3200
+MS:1000654	API 5000
+MS:1000655	QSTAR Elite
+MS:1000656	QSTAR Pulsar
+MS:1000657	QSTAR XL
+MS:1000658	4800 Proteomics Analyzer
+MS:1000660	Xevo MRT MS
+MS:1000675	6220 Time-of-Flight LC/MS
+MS:1000676	6510 Quadrupole Time-of-Flight LC/MS
+MS:1000677	6520A Quadrupole Time-of-Flight LC/MS
+MS:1000695	apex ultra
+MS:1000696	autoflex III smartbeam
+MS:1000697	Bruker Daltonics HCT Series
+MS:1000698	HCTultra
+MS:1000699	HCTultra PTM
+MS:1000700	HCTultra ETD II
+MS:1000701	microflex LT
+MS:1000702	micrOTOF
+MS:1000703	micrOTOF-Q
+MS:1000704	micrOTOF-Q II
+MS:1000705	ultraflex III TOF/TOF
+MS:1000743	TSQ Quantum Ultra AM
+MS:1000744	selected ion m/z
+MS:1000748	SSQ 7000
+MS:1000749	TSQ 7000
+MS:1000750	TSQ
+MS:1000751	TSQ Quantum Ultra
+MS:1000776	scan number only nativeID format
+MS:1000795	no combination
+MS:1000799	custom unreleased software tool
+MS:1000815	Bruker BAF format
+MS:1000818	Acquity UPLC PDA
+MS:1000819	Acquity UPLC FLR
+MS:1000827	isolation window target m/z
+MS:1000828	isolation window lower offset
+MS:1000829	isolation window upper offset
+MS:1000854	LTQ XL
+MS:1000855	LTQ Velos
+MS:1000856	LTQ Velos/ETD
+MS:1000927	ion injection time
+MS:1000931	QTRAP 5500
+MS:1000932	TripleTOF 5600
+MS:1000935	6470A Triple Quadrupole LC/MS
+MS:1000936	6470B Triple Quadrupole LC/MS
+MS:1000937	6495C Triple Quadrupole LC/MS
+MS:1001185	Mobilion MBI format
+MS:1001269	instrument vendor
+MS:1001482	5800 TOF/TOF
+MS:1001509	Agilent MassHunter format
+MS:1001510	TSQ Vantage
+MS:1001533	Bruker Daltonics esquire series
+MS:1001534	Bruker Daltonics flex series
+MS:1001535	Bruker Daltonics BioTOF series
+MS:1001536	Bruker Daltonics micrOTOF series
+MS:1001537	BioTOF
+MS:1001538	BioTOF III
+MS:1001539	UltroTOF-Q
+MS:1001540	micrOTOF II
+MS:1001541	maXis
+MS:1001542	amaZon ETD
+MS:1001543	microflex LRF
+MS:1001544	ultrafleXtreme
+MS:1001545	Bruker Daltonics amaZon series
+MS:1001546	amaZon X
+MS:1001547	Bruker Daltonics maXis series
+MS:1001548	Bruker Daltonics solarix series
+MS:1001549	solariX
+MS:1001550	microflex II
+MS:1001553	autoflex II TOF/TOF
+MS:1001554	autoflex III TOF/TOF smartbeam
+MS:1001555	autoflex
+MS:1001556	Bruker Daltonics apex series
+MS:1001742	LTQ Orbitrap Velos
+MS:1001770	GCT Premier
+MS:1001771	MALDI Synapt G2 HDMS
+MS:1001772	MALDI Synapt G2 MS
+MS:1001773	MALDI Synapt G2-S HDMS
+MS:1001774	MALDI Synapt G2-S MS
+MS:1001775	MALDI Synapt HDMS
+MS:1001776	MALDI Synapt MS
+MS:1001777	Synapt G2 HDMS
+MS:1001778	Synapt G2 MS
+MS:1001779	Synapt G2-S HDMS
+MS:1001780	Synapt G2-S MS
+MS:1001781	Synapt HDMS
+MS:1001782	Synapt MS
+MS:1001783	Xevo G2 Q-Tof
+MS:1001784	Xevo G2 Tof
+MS:1001785	Xevo Q-Tof
+MS:1001786	3100
+MS:1001787	Acquity SQD
+MS:1001788	Acquity TQD
+MS:1001789	Quattro micro GC
+MS:1001790	Xevo TQ MS
+MS:1001791	Xevo TQD
+MS:1001792	Xevo TQ-S
+MS:1001800	LECO instrument model
+MS:1001801	Pegasus HRT
+MS:1001802	Citius HRT
+MS:1001803	Pegasus
+MS:1001804	TruTOF
+MS:1001908	ISQ
+MS:1001909	Velos Plus
+MS:1001910	Orbitrap Elite
+MS:1001911	Q Exactive
+MS:1001945	Pegasus 4D
+MS:1002011	desorption electrospray ionization
+MS:1002077	impact
+MS:1002274	SQ Detector 2
+MS:1002275	Xevo G2-S Tof
+MS:1002276	Xevo G2-S QTof
+MS:1002277	AutoSpec Premier
+MS:1002278	Pegasus III
+MS:1002279	maXis 4G
+MS:1002280	compact
+MS:1002293	Bruker Daltonics SCION series
+MS:1002294	Bruker Daltonics EVOQ series
+MS:1002295	SCION SQ
+MS:1002296	SCION TQ
+MS:1002297	EVOQ Elite
+MS:1002298	EVOQ Qube
+MS:1002299	micrOTOF-Q III
+MS:1002300	amaZon Speed ETD
+MS:1002301	amaZon Speed
+MS:1002308	fluorescence detector
+MS:1002342	mzmine
+MS:1002382	Shimadzu MALDI-7090
+MS:1002416	Orbitrap Fusion
+MS:1002417	Orbitrap Fusion ETD
+MS:1002418	TSQ Quantiva
+MS:1002419	TSQ Endura
+MS:1002444	6420 Triple Quadrupole LC/MS
+MS:1002445	6460 Triple Quadrupole LC/MS
+MS:1002446	6490 Triple Quadrupole LC/MS
+MS:1002523	Q Exactive HF
+MS:1002525	TSQ 8000 Evo
+MS:1002526	Exactive Plus
+MS:1002533	TripleTOF 6600
+MS:1002577	2000 QTRAP
+MS:1002578	2500 QTRAP
+MS:1002579	3500 QTRAP
+MS:1002580	QTRAP 4500
+MS:1002581	QTRAP 6500
+MS:1002582	QTRAP 6500+
+MS:1002583	TripleTOF 4600
+MS:1002584	TripleTOF 5600+
+MS:1002585	API 100
+MS:1002586	API 100LC
+MS:1002587	API 165
+MS:1002588	API 300
+MS:1002589	API 350
+MS:1002590	API 365
+MS:1002591	Triple Quad 3500
+MS:1002592	Triple Quad 4500
+MS:1002593	Triple Quad 5500
+MS:1002594	Triple Quad 6500
+MS:1002595	Triple Quad 6500+
+MS:1002631	electron-transfer/higher-energy collision dissociation
+MS:1002634	Q Exactive Plus
+MS:1002666	impact II
+MS:1002667	impact HD
+MS:1002674	X500R QTOF
+MS:1002719	Pegasus BT
+MS:1002726	SYNAPT G2-Si
+MS:1002727	MALDI SYNAPT G2-Si
+MS:1002728	Vion IMS QTof
+MS:1002729	Xevo G2-XS Tof
+MS:1002730	Xevo TQ-XS
+MS:1002731	Xevo TQ-S micro
+MS:1002732	Orbitrap Fusion Lumos
+MS:1002783	6550 iFunnel Q-TOF LC/MS
+MS:1002784	6550A iFunnel Q-TOF LC/MS
+MS:1002785	6520B Q-TOF LC/MS
+MS:1002786	6530A Q-TOF LC/MS
+MS:1002787	6530B Q-TOF LC/MS
+MS:1002788	6538 Q-TOF LC/MS
+MS:1002789	6540 Q-TOF LC/MS
+MS:1002790	6542 Q-TOF LC/MS
+MS:1002791	6545 Q-TOF LC/MS
+MS:1002792	6560 Q-TOF LC/MS
+MS:1002793	6570 Q-TOF LC/MS
+MS:1002794	6120B Quadrupole LC/MS
+MS:1002795	6150 Quadrupole LC/MS
+MS:1002796	6224 Time-of-Flight LC/MS
+MS:1002797	6230A Time-of-Flight LC/MS
+MS:1002798	6230B Time-of-Flight LC/MS
+MS:1002799	6430 Triple Quadrupole LC/MS
+MS:1002800	6495A Triple Quadrupole LC/MS
+MS:1002801	6495B Triple Quadrupole LC/MS
+MS:1002802	7000A Triple Quadrupole GC/MS
+MS:1002803	7000B Triple Quadrupole GC/MS
+MS:1002804	7800 Quadrupole ICP-MS
+MS:1002805	8800 Triple Quadrupole ICP-MS
+MS:1002814	volt-second per square centimeter
+MS:1002817	Bruker TDF format
+MS:1002835	LTQ Orbitrap Classic
+MS:1002874	TSQ Altis
+MS:1002875	TSQ Quantis
+MS:1002876	TSQ 9000
+MS:1002877	Q Exactive HF-X
+MS:1002992	Orbitrap Exploris GC-MS
+MS:1002993	Q Exactive Focus
+MS:1002994	Orbitrap Excedion Pro
+MS:1002998	LCMS-9030
+MS:1002999	LCMS-8060
+MS:1003000	LCMS-8050
+MS:1003001	LCMS-8045
+MS:1003002	LCMS-8040
+MS:1003003	LCMS-2020
+MS:1003004	maXis II
+MS:1003005	timsTOF Pro
+MS:1003008	raw inverse reduced ion mobility array
+MS:1003009	Shimadzu Biotech LCD format
+MS:1003028	Orbitrap Exploris 480
+MS:1003029	Orbitrap Eclipse
+MS:1003094	Orbitrap Exploris 240
+MS:1003095	Orbitrap Exploris 120
+MS:1003096	Orbitrap Velos Pro
+MS:1003112	Orbitrap ID-X
+MS:1003122	rapifleX
+MS:1003123	Bruker Daltonics timsTOF series
+MS:1003124	timsTOF fleX
+MS:1003144	Triple Quad 7500
+MS:1003152	GCMS-QP2010SE
+MS:1003153	raw ion mobility drift time array
+MS:1003183	Synapt XS
+MS:1003184	SELECT SERIES Cyclic IMS
+MS:1003185	SELECT SERIES MRT
+MS:1003229	timsTOF
+MS:1003230	timsTOF Pro 2
+MS:1003231	timsTOF SCP
+MS:1003235	paper spray ionization
+MS:1003245	Q Exactive UHMR
+MS:1003246	ultraviolet photodissociation
+MS:1003248	proton transfer reaction
+MS:1003249	proton transfer charge reduction
+MS:1003252	Xevo G2-XS QTof
+MS:1003282	Bruker TSF format
+MS:1003292	TSQ Altis Plus
+MS:1003293	ZenoTOF 7600
+MS:1003294	electron activated dissociation
+MS:1003356	Orbitrap Ascend
+MS:1003378	Orbitrap Astral
+MS:1003379	asymmetric track lossless time-of-flight analyzer
+MS:1003380	Xevo G3 QTof
+MS:1003381	ACQUITY RDa Detector
+MS:1003383	timsTOF Ultra
+MS:1003395	Q Exactive GC Orbitrap
+MS:1003397	timsTOF fleX MALDI-2
+MS:1003404	timsTOF HT
+MS:1003409	Stellar
+MS:1003410	electron beam energy
+MS:1003411	Orbitrap IQ-X
+MS:1003412	timsTOF Ultra 2
+MS:1003423	Orbitrap Exploris GC 240
+MS:1003442	Orbitrap Astral Zoom
+MS:1003443	ZenoTOF 8600
+MS:1003444	ZenoTOF 7600+
+MS:1003445	SCIEX 7500+
+MS:1003448	SCIEX WIFF2 format
+MS:1003449	ISQ 7000
+MS:1003452	Ionicon Analytik instrument model
+MS:1003453	JEOL instrument model
+MS:1003454	IONTOF instrument model
+MS:1003455	PerkinElmer instrument model
+MS:1003456	TripleTOF 6600+
+MS:1003457	Triple Quad 5500+
+MS:1003458	Triple Quad 5500+ QTRAP Ready
+MS:1003459	APEX-Qe
+MS:1003460	autoflex speed TOF/TOF
+MS:1003461	esquire 3000
+MS:1003462	maXis impact
+MS:1003463	maXis impact HD
+MS:1003464	maXis 3G
+MS:1003465	solariX XR
+MS:1003466	amaZon SL
+MS:1003467	EVOQ DART-TQ+
+MS:1003468	EVOQ LC-TQ
+MS:1003469	EVOQ GC-TQ
+MS:1003470	Toxtyper
+MS:1003471	impact II VIP
+MS:1003472	ecTOF
+MS:1003473	autoflex maX
+MS:1003474	rapifleX MALDI PharmaPulse
+MS:1003475	smartfleX
+MS:1003476	neofleX
+MS:1003477	MALDI Biotyper
+MS:1003478	scimaX
+MS:1003479	timsMetabo
+MS:1003480	timsUltra AIP
+MS:1003481	timsOmni
+MS:1003482	timsTOF MALDI PharmaPulse
+MS:1003483	4000 GC/MS
+MS:1003484	210-MS GC/MS Ion Trap
+MS:1003485	LCMS-8030
+MS:1003486	LCMS-8030 Plus
+MS:1003487	GCMS-QP2010 Plus
+MS:1003488	LCMS-8060NX
+MS:1003489	GCMS-TQ8050NX
+MS:1003490	GCMS-TQ8040NX
+MS:1003491	GCMS-TQ8040
+MS:1003492	GCMS-QP5000
+MS:1003493	GCMS-QP2020
+MS:1003494	GCMS-QP2010 Ultra
+MS:1003495	Velos Pro
+MS:1003496	MALDI LTQ Orbitrap XL
+MS:1003497	MALDI LTQ Orbitrap Discovery
+MS:1003498	TSQ Quantum Access MAX
+MS:1003499	LTQ Orbitrap Velos/ETD
+MS:1003500	ISQ LT
+MS:1003501	ITQ
+MS:1003502	TSQ Quantum XLS
+MS:1003503	TSQ 8000
+MS:1003504	DeltaPlus IRMS
+MS:1003505	ACQUITY QDa
+MS:1003506	LCT Premier
+MS:1003507	Quattro Premier XE
+MS:1003508	Synapt G1 HDMS
+MS:1003509	Synapt G2-Si HDMS
+MS:1003510	Synapt G1
+MS:1003511	Synapt G2 XS QTOF
+MS:1003512	Xevo TQ Absolute
+MS:1003513	Xevo TQ Absolute XR
+MS:1003514	5973 MSD
+MS:1003515	5973N MSD
+MS:1003516	5975 MSD
+MS:1003517	5975B MSD
+MS:1003518	5975C inert XL MSD
+MS:1003519	5975C MSD
+MS:1003520	5975T MSD
+MS:1003521	5977 MSD
+MS:1003522	5977A MSD
+MS:1003523	5977B MSD
+MS:1003524	5977C MSD
+MS:1003525	6230 Time-of-Flight LC/MS
+MS:1003526	6410A Triple Quadrupole LC/MS
+MS:1003527	6445 Q-TOF LC/MS
+MS:1003528	6456 Q-TOF LC/MS
+MS:1003529	6470 Triple Quadrupole LC/MS
+MS:1003530	6490A Triple Quadrupole LC/MS
+MS:1003531	6495 Triple Quadrupole LC/MS
+MS:1003532	6520 Q-TOF LC/MS
+MS:1003533	6530 Q-TOF LC/MS
+MS:1003534	6543 Q-TOF LC/MS
+MS:1003535	6545XT Q-TOF LC/MS
+MS:1003536	6546 Q-TOF LC/MS
+MS:1003537	6600 Q-TOF LC/MS
+MS:1003538	7000C Triple Quadrupole GC/MS
+MS:1003539	7000D Triple Quadrupole GC/MS
+MS:1003540	7010 Triple Quadrupole GC/MS
+MS:1003541	7010B Triple Quadrupole GC/MS
+MS:1003542	7200 Q-TOF GC/MS
+MS:1003543	7250 Q-TOF GC/MS
+MS:1003544	CE-TOFMS
+MS:1003545	G3250AA Time-of-Flight LC/MS
+MS:1003546	Revident Q-TOF LC/MS
+MS:1003547	Pegasus BT 4D
+MS:1003548	Pegasus HT
+MS:1003549	Pegasus IV
+MS:1003550	PTR-TOF 8000
+MS:1003551	AccuTOF GCv
+MS:1003552	TOF.SIMS 5
+MS:1003553	TurboMass GC/MS
+MS:1003554	ThermoQuest Voyager
+MS:1003555	AXIMA-LNR
+MS:1003556	AXIMA-TOFÂ²
+MS:1003557	AXIMA Resonance
+MS:1003558	MALDI-8020
+MS:1003559	MALDI-8030
+MS:1003560	MALDI-8020 EasyCare
+MS:1003561	MALDI-8030 EasyCare
+MS:1003562	LCMS-2010
+MS:1003563	LCMS-2050
+MS:1003564	LCMS-8045RX
+MS:1003565	LCMS-8050RX
+MS:1003566	LCMS-8060RX
+MS:1003567	LCMS-8065XE
+MS:1003568	LCMS-9050
+MS:1003569	GCMS-QP5050A
+MS:1003570	GCMS-QP2010S
+MS:1003571	GCMS-QP2010
+MS:1003572	GCMS-QP2020NX
+MS:1003573	GCMS-QP2050
+MS:1003574	GCMS-TQ 8030
+MS:1003575	GCMS-TQ 8050
+MS:1003775	secondary electrospray ionization
+MS:1003800	TSQ Certis
+MS:1003802	Ionoptika instrument model
+MS:1003804	Ionoptika J105
+MS:1003805	J Series III
+MS:1003954	argon gas cluster ion beam
+MS:1003955	singly charged bismuth trimer liquid metal ion gun
+MS:1003956	doubly charged bismuth trimer liquid metal ion gun
+MS:1003958	bismuth liquid metal ion gun
+MS:1003959	gas cluster ion beam
+MS:1003960	liquid metal ion gun
+MS:1003987	Orbitrap Tribrid Apex
+MS:1003988	Xevo MRT P10
+MS:1003989	Cyclic IMS P20
+MS:1003990	Orbitrap Excedion
+MS:1003991	novus V55
+MS:1003992	9500 Triple Quadrupole ICP-MS
+MS:1003993	InfinityLab Pro iQ
+MS:1003995	timsMRMS
+UO:0000028	millisecond
+UO:0000031	minute
+UO:0000266	electronvolt

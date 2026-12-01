@@ -26,15 +26,20 @@
 package io.github.mzmine.modules.io.export_rawdata_mzml;
 
 import io.github.msdk.MSDKMethod;
-import io.github.msdk.io.mzml.MzMLFileExportMethod;
-import io.github.msdk.io.mzml.data.MzMLCompressionType;
 import io.github.msdk.io.netcdf.NetCDFFileExportMethod;
 import io.github.mzmine.datamodel.RawDataFile;
+import io.github.mzmine.datamodel.data_access.EfficientDataAccess.ScanDataType;
 import io.github.mzmine.datamodel.impl.MZmineToMSDKRawDataFile;
 import io.github.mzmine.taskcontrol.AbstractTask;
 import io.github.mzmine.taskcontrol.TaskStatus;
+import java.io.BufferedOutputStream;
 import java.io.File;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Instant;
+import java.util.Locale;
+import java.util.logging.Level;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 
@@ -44,25 +49,40 @@ public class MzMLExportTask extends AbstractTask {
 
   private final RawDataFile dataFile;
 
-  // User parameters
-  private File outFilename;
+  private final File outFilename;
+  private final ScanDataType spectra;
+  private volatile int scansWritten;
 
-  private MSDKMethod<?> msdkMethod = null;
+  private volatile MSDKMethod<?> msdkMethod;
 
   /**
-   * @param dataFile
-   * @param parameters
+   * @param dataFile file to export
+   * @param outFilename destination file
+   * @param moduleCallDate invocation timestamp
    */
-  public MzMLExportTask(RawDataFile dataFile, File outFilename, @NotNull Instant moduleCallDate) {
-    super(null, moduleCallDate); // no new data stored -> null
+  public MzMLExportTask(@NotNull final RawDataFile dataFile, @NotNull final File outFilename,
+      @NotNull final Instant moduleCallDate) {
+    this(dataFile, outFilename, ScanDataType.RAW, moduleCallDate);
+  }
+
+  /**
+   * @param dataFile acquisition to export
+   * @param outFilename destination mzML file
+   * @param spectra selected signal source
+   * @param moduleCallDate invocation timestamp
+   */
+  public MzMLExportTask(@NotNull final RawDataFile dataFile, @NotNull final File outFilename,
+      @NotNull final ScanDataType spectra, @NotNull final Instant moduleCallDate) {
+    super(null, moduleCallDate);
     this.dataFile = dataFile;
     this.outFilename = outFilename;
+    this.spectra = spectra;
   }
 
   /**
    * @see io.github.mzmine.taskcontrol.Task#getTaskDescription()
    */
-  public String getTaskDescription() {
+  public @NotNull String getTaskDescription() {
     return "Exporting file " + dataFile + " to " + outFilename;
   }
 
@@ -71,7 +91,7 @@ public class MzMLExportTask extends AbstractTask {
    */
   public double getFinishedPercentage() {
     if ((msdkMethod == null) || (msdkMethod.getFinishedPercentage() == null)) {
-      return 0;
+      return scansWritten / (double) Math.max(1, dataFile.getNumOfScans());
     }
     return msdkMethod.getFinishedPercentage().doubleValue();
   }
@@ -81,36 +101,45 @@ public class MzMLExportTask extends AbstractTask {
    */
   public void run() {
 
+    if (isCanceled()) {
+      return;
+    }
     try {
-
       setStatus(TaskStatus.PROCESSING);
 
       logger.info("Started export of file " + dataFile + " to " + outFilename);
 
-      MZmineToMSDKRawDataFile msdkDataFile = new MZmineToMSDKRawDataFile(dataFile);
-
-      if (outFilename.getName().toLowerCase().endsWith("mzml")) {
-        msdkMethod = new MzMLFileExportMethod(msdkDataFile, outFilename, MzMLCompressionType.ZLIB,
-            MzMLCompressionType.ZLIB);
+      if (outFilename.getName().toLowerCase(Locale.ROOT).endsWith(".cdf")) {
+        msdkMethod = new NetCDFFileExportMethod(new MZmineToMSDKRawDataFile(dataFile), outFilename);
+        msdkMethod.execute();
+      } else {
+        final Path destination = outFilename.toPath().toAbsolutePath();
+        final Path folder = Files.createDirectories(destination.getParent());
+        final Path temporary = Files.createTempFile(folder, ".mzmine-", ".mzML");
+        try {
+          try (final var out = new BufferedOutputStream(Files.newOutputStream(temporary))) {
+            new MzMLWriter(out).write(dataFile, spectra, this::isCanceled, n -> scansWritten = n);
+          }
+          if (isCanceled()) {
+            return;
+          }
+          Files.move(temporary, destination, StandardCopyOption.REPLACE_EXISTING);
+        } finally {
+          Files.deleteIfExists(temporary);
+        }
       }
-
-      if (outFilename.getName().toLowerCase().endsWith("cdf")) {
-        msdkMethod = new NetCDFFileExportMethod(msdkDataFile, outFilename);
-      }
-
       if (isCanceled()) {
         return;
       }
-      msdkMethod.execute();
 
       setStatus(TaskStatus.FINISHED);
 
       logger.info("Finished export of file " + dataFile + " to " + outFilename);
 
     } catch (Exception e) {
-      e.printStackTrace();
-      setStatus(TaskStatus.ERROR);
+      logger.log(Level.WARNING, getTaskDescription(), e);
       setErrorMessage("Error in file export: " + e.getMessage());
+      setStatus(TaskStatus.ERROR);
     }
 
   }
