@@ -25,6 +25,7 @@
 
 package io.github.mzmine.modules.io.import_rawdata_mzml;
 
+import com.google.common.collect.Range;
 import io.github.msdk.datamodel.MsSpectrumType;
 import io.github.mzmine.datamodel.DataPoint;
 import io.github.mzmine.datamodel.MassSpectrumType;
@@ -37,6 +38,7 @@ import io.github.mzmine.datamodel.impl.SimpleScan;
 import io.github.mzmine.datamodel.msms.ActivationMethod;
 import io.github.mzmine.datamodel.msms.MsMsInfo;
 import io.github.mzmine.datamodel.msms.PasefMsMsInfo;
+import io.github.mzmine.datamodel.msms.DDAMsMsInfo;
 import io.github.mzmine.datamodel.otherdetectors.ChromatogramType;
 import io.github.mzmine.datamodel.otherdetectors.DetectorType;
 import io.github.mzmine.datamodel.otherdetectors.OtherDataFile;
@@ -53,10 +55,8 @@ import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLCV.DetectorCVs;
 import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLCV;
 import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLCVParam;
 import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLIsolationWindow;
-import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLPrecursorActivation;
 import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLPrecursorElement;
 import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLPrecursorList;
-import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLPrecursorSelectedIonList;
 import io.github.mzmine.modules.io.import_rawdata_mzml.model.MzMLUnits;
 import io.github.mzmine.util.DataPointSorter;
 import io.github.mzmine.util.ParsingUtils;
@@ -291,95 +291,47 @@ public class ConversionUtils {
    * Builds precursor info based on the current scan. If a new Precursors was detected, a new
    * element is added to the list parameter.
    *
+   * @param precursorList      precursors associated with the current mobility spectrum
    * @param buildingInfos      Altered during this method. New Infos are added if not part of this
    *                           list
-   * @param currentFrameNumber the IMS frame
-   * @param currentScanNumber  the IMS scan number
+   * @param currentScanNumber aligned mobility bin in this frame
+   * @param msLevel fragmentation stage of the frame
    */
-  public static void extractImsMsMsInfo(final MzMLPrecursorList precursorList,
-      @NotNull List<BuildingImsMsMsInfo> buildingInfos, final int currentFrameNumber,
+  static void extractImsMsMsInfo(@NotNull final MzMLPrecursorList precursorList,
+      @NotNull final List<BuildingImsMsMsInfo> buildingInfos, final int msLevel,
       final int currentScanNumber) {
-    for (MzMLPrecursorElement precursorElement : precursorList.getPrecursorElements()) {
-      Double lowerWindow = null;
-      Double upperWindow = null;
-      Double isolationMz = null;
-      Double precursorMz = null;
+    for (final MzMLPrecursorElement precursor : precursorList.getPrecursorElements()) {
+      final MsMsInfo info = MsMsInfo.fromMzML(precursor, msLevel);
+      if (info == null) {
+        continue;
+      }
+      final Range<Double> window = info.getIsolationWindow();
+      Double selectedMz = null;
       Integer charge = null;
-      Float collissionEnergy = null;
-      Optional<MzMLPrecursorSelectedIonList> selectedIonList = precursorElement.getSelectedIonList();
-      if (selectedIonList.isPresent() && !selectedIonList.get().getSelectedIonList().isEmpty()) {
-        if (selectedIonList.get().getSelectedIonList().size() > 1) {
-          logger.info("Selection of more than one ion in a single scan is not supported.");
-        }
-        for (MzMLCVParam param : selectedIonList.get().getSelectedIonList().get(0)
-            .getCVParamsList()) {
-          if (param.getAccession().equals(MzMLCV.cvPrecursorMz)) {
-            precursorMz = ParsingUtils.stringToDouble(param.getValue().get());
-          }
-          if (param.getAccession().equals(MzMLCV.cvChargeState)) {
-            charge = Integer.parseInt(param.getValue().orElse("0"));
-          }
+      if (info instanceof DDAMsMsInfo dda) {
+        // IMS stores the selected ion independently of the quadrupole bounds.
+        selectedMz = precursor.getSelectedIonList().stream()
+            .flatMap(list -> list.getSelectedIonList().stream()).limit(1)
+            .flatMap(ion -> ion.getCVParamsList().stream())
+            .filter(cv -> MzMLCV.cvPrecursorMz.equals(cv.getAccession()))
+            .flatMap(cv -> cv.getValue().stream()).map(ParsingUtils::stringToDouble)
+            .filter(Objects::nonNull).filter(Double::isFinite).findFirst().orElse(dda.getIsolationMz());
+        charge = Objects.requireNonNullElse(dda.getPrecursorCharge(), PasefMsMsInfo.UNKNOWN_CHARGE);
+      }
+      boolean extended = false;
+      for (final var previous : buildingInfos) {
+        if (previous.continues(selectedMz, info.getActivationEnergy(), charge, window,
+            currentScanNumber)) {
+          previous.setLastSpectrumNumber(currentScanNumber);
+          extended = true;
+          break;
         }
       }
-      Optional<MzMLIsolationWindow> iw = precursorElement.getIsolationWindow();
-      if (iw.isPresent()) {
-        for (MzMLCVParam param : iw.get().getCVParamsList()) {
-          if (param.getAccession().equals(MzMLCV.cvIsolationWindowLowerOffset)) {
-            lowerWindow = ParsingUtils.stringToDouble(param.getValue().get());
-            continue;
-          }
-          if (param.getAccession().equals(MzMLCV.cvIsolationWindowUpperOffset)) {
-            upperWindow = ParsingUtils.stringToDouble(param.getValue().get());
-            continue;
-          }
-          if (isolationMz == null && param.getAccession().equals(MzMLCV.cvIsolationWindowTarget)) {
-            isolationMz = ParsingUtils.stringToDouble(param.getValue().get());
-          }
-        }
-      }
-      MzMLPrecursorActivation activation = precursorElement.getActivation();
-      if (activation != null) {
-        for (MzMLCVParam param : activation.getCVParamsList()) {
-          if (param.getAccession().equals(MzMLCV.cvActivationEnergy)) {
-            collissionEnergy = Float.parseFloat(param.getValue().get());
-          }
-        }
-      }
-      if (lowerWindow != null && upperWindow != null && isolationMz != null) {
-        boolean infoFound = false;
-        for (BuildingImsMsMsInfo buildingInfo : buildingInfos) {
-          if (Double.compare(Objects.requireNonNullElse(precursorMz, isolationMz),
-              buildingInfo.getPrecursorMz()) == 0 && collisionEnergyCheck(buildingInfo,
-              collissionEnergy)) {
-            buildingInfo.setLastSpectrumNumber(currentScanNumber);
-            infoFound = true;
-          }
-        }
-        if (!infoFound) {
-          BuildingImsMsMsInfo info = new BuildingImsMsMsInfo(
-              Objects.requireNonNullElse(precursorMz, isolationMz), collissionEnergy,
-              Objects.requireNonNullElse(charge, PasefMsMsInfo.UNKNOWN_CHARGE), currentFrameNumber,
-              currentScanNumber);
-          info.setLowerIsolationMz(isolationMz - lowerWindow);
-          info.setUpperIsolationMz(isolationMz + upperWindow);
-          buildingInfos.add(info);
-        }
+      if (!extended) {
+        buildingInfos.add(new BuildingImsMsMsInfo(selectedMz, info.getActivationEnergy(), charge,
+            window, currentScanNumber));
       }
     }
-  }
-
-  private static boolean collisionEnergyCheck(BuildingImsMsMsInfo buildingInfo,
-      Float collissionEnergy) {
-    if (collissionEnergy == null && buildingInfo.getCollisionEnergy() == null) {
-      return true;
-    }
-    if (collissionEnergy == null || buildingInfo.getCollisionEnergy() == null) {
-      return false;
-    }
-    if (Float.compare(collissionEnergy, buildingInfo.getCollisionEnergy()) == 0) {
-      return true;
-    }
-    return false;
   }
 
   /**

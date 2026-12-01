@@ -240,7 +240,7 @@ final class MzMLFrameAssembler {
       basePeaks[bin] = packed.getBasePeakIndex(i);
       // Leading and interior placeholders inherit the next measured isolation.
       for (; next <= bin; next++) {
-        ConversionUtils.extractImsMsMsInfo(scan.precursorList(), precursors, frameNumber, next);
+        ConversionUtils.extractImsMsMsInfo(scan.precursorList(), precursors, packed.getMsLevel(), next);
       }
     }
     Arrays.fill(offsets, next, offsets.length, packed.getRawTotalNumPoints());
@@ -261,7 +261,7 @@ final class MzMLFrameAssembler {
     if (!precursors.isEmpty()) {
       final Set<IonMobilityMsMsInfo> infos = new HashSet<>();
       for (final var precursor : precursors) {
-        infos.add(precursor.build(null, frame));
+        infos.add(precursor.build(frame));
       }
       frame.setPrecursorInfos(infos);
     }

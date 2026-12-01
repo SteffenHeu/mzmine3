@@ -27,106 +27,55 @@ package io.github.mzmine.modules.io.import_rawdata_mzml;
 
 import com.google.common.collect.Range;
 import io.github.mzmine.datamodel.Frame;
+import io.github.mzmine.datamodel.impl.DIAImsMsMsInfoImpl;
 import io.github.mzmine.datamodel.impl.PasefMsMsInfoImpl;
-import io.github.mzmine.datamodel.msms.ActivationMethod;
+import io.github.mzmine.datamodel.msms.IonMobilityMsMsInfo;
+import java.util.Objects;
+import org.jetbrains.annotations.NotNull;
+import org.jetbrains.annotations.Nullable;
 
-public class BuildingImsMsMsInfo {
+/** One isolation event active over a contiguous range of mobility scans. */
+final class BuildingImsMsMsInfo {
 
-  private final double precursorMz;
-  private final Float collisionEnergy;
-  private final int precursorCharge;
-  private final int fragmentFrameNumber;
-  private final int firstSpectrumNumber;
-  private int parentFrameNumber;
-  private int lastSpectrumNumber;
-  private Double lowerIsolationMz = null;
-  private Double upperIsolationMz = null;
-  private ActivationMethod activationMethod = null;
+  private final @Nullable Double selectedMz;
+  private final @Nullable Float energy;
+  private final @Nullable Integer charge;
+  private final @Nullable Range<Double> window;
+  private final int first;
+  private int last;
 
-  public BuildingImsMsMsInfo(final double precursorMz, final Float collisionEnergy,
-      final int precursorCharge, final int fragmentFrameNumber, final int firstSpectrumNumber) {
-    this.precursorMz = precursorMz;
-    this.collisionEnergy = collisionEnergy;
-    this.precursorCharge = precursorCharge;
-    this.firstSpectrumNumber = firstSpectrumNumber;
-    this.fragmentFrameNumber = fragmentFrameNumber;
-    this.lastSpectrumNumber = firstSpectrumNumber;
-    parentFrameNumber = 0;
+  BuildingImsMsMsInfo(@Nullable final Double selectedMz, @Nullable final Float energy,
+      @Nullable final Integer charge, @Nullable final Range<Double> window, final int first) {
+    this.selectedMz = selectedMz;
+    this.energy = energy;
+    this.charge = charge;
+    this.window = window;
+    this.first = first;
+    last = first;
   }
 
-  public double getPrecursorMz() {
-    return precursorMz;
+  /** @return whether the next bin continues this same isolation event */
+  boolean continues(@Nullable final Double mz, @Nullable final Float ce, @Nullable final Integer z,
+      @Nullable final Range<Double> bounds, final int bin) {
+    return last + 1 == bin && Objects.equals(selectedMz, mz) && Objects.equals(energy, ce)
+        && Objects.equals(charge, z) && Objects.equals(window, bounds);
   }
 
-  public int getFragmentFrameNumber() {
-    return fragmentFrameNumber;
+  int getLastSpectrumNumber() {
+    return last;
   }
 
-  public int getFirstSpectrumNumber() {
-    return firstSpectrumNumber;
+  void setLastSpectrumNumber(final int bin) {
+    last = bin;
   }
 
-  public int getLastSpectrumNumber() {
-    return lastSpectrumNumber;
-  }
-
-  public void setLastSpectrumNumber(int lastSpectrumNumber) {
-    this.lastSpectrumNumber = lastSpectrumNumber;
-  }
-
-  public double getLargestPeakMz() {
-    return precursorMz;
-  }
-
-  public Range<Integer> getSpectrumNumberRange() {
-    throw new UnsupportedOperationException();
-  }
-
-  public Float getCollisionEnergy() {
-    return collisionEnergy;
-  }
-
-  public int getPrecursorCharge() {
-    return precursorCharge;
-  }
-
-  public int getParentFrameNumber() {
-    return parentFrameNumber;
-  }
-
-  public int getFrameNumber() {
-    return fragmentFrameNumber;
-  }
-
-  public PasefMsMsInfoImpl build(Frame parentFrame, Frame thisFragmentFrame) {
-    // todo read mz isolation from ims-mzml and add it here. then either create pasef or dia msms info
-    return new PasefMsMsInfoImpl(precursorMz, Range.closed(firstSpectrumNumber, lastSpectrumNumber),
-        collisionEnergy, precursorCharge, parentFrame, thisFragmentFrame,
-        lowerIsolationMz != null && upperIsolationMz != null ? Range.closed(lowerIsolationMz,
-            upperIsolationMz) : null);
-  }
-
-  public Double getLowerIsolationMz() {
-    return lowerIsolationMz;
-  }
-
-  public void setLowerIsolationMz(Double lowerIsolationMz) {
-    this.lowerIsolationMz = lowerIsolationMz;
-  }
-
-  public Double getUpperIsolationMz() {
-    return upperIsolationMz;
-  }
-
-  public void setUpperIsolationMz(Double upperIsolationMz) {
-    this.upperIsolationMz = upperIsolationMz;
-  }
-
-  public ActivationMethod getActivationMethod() {
-    return activationMethod;
-  }
-
-  public void setActivationMethod(ActivationMethod activationMethod) {
-    this.activationMethod = activationMethod;
+  /**
+   * @param frame frame containing the isolation event
+   * @return the isolation window and the mobility bins over which it was active
+   */
+  @NotNull IonMobilityMsMsInfo build(@NotNull final Frame frame) {
+    final Range<Integer> bins = Range.closed(first, last);
+    return selectedMz == null ? new DIAImsMsMsInfoImpl(bins, energy, frame, window)
+        : new PasefMsMsInfoImpl(selectedMz, bins, energy, charge, null, frame, window);
   }
 }
