@@ -43,10 +43,10 @@ import io.github.mzmine.util.ParsingUtils;
 import io.github.mzmine.util.RangeUtils;
 import java.util.List;
 import java.util.Optional;
-import javax.validation.constraints.NotNull;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 public interface MsMsInfo {
@@ -87,7 +87,13 @@ public interface MsMsInfo {
     };
   }
 
-  static MsMsInfo fromMzML(MzMLPrecursorElement precursorElement, int msLevel) {
+  /**
+   * @param precursorElement mzML isolation, selected ion and activation parameters
+   * @param msLevel fragmentation stage of the product spectrum
+   * @return precursor metadata, or null when the element carries no usable information
+   */
+  static @Nullable MsMsInfo fromMzML(@NotNull final MzMLPrecursorElement precursorElement,
+      final int msLevel) {
     final var selectedIons = precursorElement.getSelectedIonList()
         .map(MzMLPrecursorSelectedIonList::getSelectedIonList);
     final List<MzMLCVParam> ionParams =
@@ -181,7 +187,9 @@ public interface MsMsInfo {
     }
 
     if (selectedIons.isEmpty() || selectedIons.get().isEmpty()) {
-      return mzwindow == null ? null : new DIAMsMsInfoImpl(energy, null, msLevel, method, mzwindow);
+      // An all-ion fragmentation scan may record collision energy without quadrupole isolation.
+      return mzwindow == null && energy == null && method == ActivationMethod.UNKNOWN ? null
+          : new DIAMsMsInfoImpl(energy, null, msLevel, method, mzwindow);
     }
     if (precursorMz == null || (mzwindow != null && RangeUtils.rangeLength(mzwindow) > 15d)) {
       return new DIAMsMsInfoImpl(energy, null, msLevel, method, mzwindow);
