@@ -163,8 +163,7 @@ public class DIAImsMsMsInfoImpl implements IonMobilityMsMsInfo {
 
   @Override
   public String toString() {
-    return "m/z %s - Scans %s".formatted(getIsolationWindow().toString(),
-        spectrumNumberRange.toString());
+    return "m/z %s - Scans %s".formatted(getIsolationWindow(), getSpectrumNumberRange());
   }
 
   /**
