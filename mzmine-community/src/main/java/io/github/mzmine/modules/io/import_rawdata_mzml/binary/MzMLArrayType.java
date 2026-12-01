@@ -43,6 +43,11 @@ public enum MzMLArrayType {
   private static final Map<String, MzMLArrayType> map = Arrays.stream(MzMLArrayType.values())
       .collect(Collectors.toMap(MzMLArrayType::getAccession, v -> v));
 
+  static {
+    map.put("MS:1003008", ION_MOBILITY); // raw inverse reduced ion mobility array
+    map.put("MS:1003153", ION_MOBILITY); // raw ion mobility drift time array
+  }
+
   public final String accession;
 
   MzMLArrayType(String accession) {
