@@ -167,6 +167,7 @@ public class ImportSpeedTestMain {
         VendorImportParameters.create(true, MassLynxImportOptions.NATIVE_MZMINE_CENTROIDING, true,
             VendorImportParameters.DEFAULT_SHIMADZU_OPTION,
             WatersLockmassParameters.createDefault(), true,
+            VendorImportParameters.DEFAULT_AGILENT_OPTION,
             VendorImportParameters.DEFAULT_PRESSURE_COMPENSATION), files, null, null, advanced);
 
     logger.info("Testing data import of mzML and mzXML without advanced parameters");

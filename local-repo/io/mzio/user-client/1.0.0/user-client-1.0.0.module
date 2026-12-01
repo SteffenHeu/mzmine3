@@ -27,11 +27,11 @@
         {
           "name": "user-client-1.0.0.jar",
           "url": "user-client-1.0.0.jar",
-          "size": 71410,
-          "sha512": "a2fad3ab6ce243f5655c410f614a50f1441280170938e68a6f838ef9868e765271a05681046a1d550dc8d1a092c366a66550786d310b49d9bdcb8e3171e4fc8b",
-          "sha256": "69f4475046312beec0d01466c5dc1cea34da5f6f8794f257a36563319e98c3c3",
-          "sha1": "35bfe87209562a9b052d48caef71b71c0c611b99",
-          "md5": "b1b7008f395ba86315b4b863976f25c3"
+          "size": 89726,
+          "sha512": "4f64ae5a02a8886cab3fdea347fb17753692f5fd50dbe3a7d15b7ffa8b00b5b29b2708a4cad9abc41721ebda18369ba47e73b1934735444da3d1b28a3b6e0bfc",
+          "sha256": "d2a00e388ddac4eee413bafc42ceb0642793dbdddf132af9f8d80dd16dcc53b6",
+          "sha1": "cef985768a4c3c665fd529372b2eb506c1bbd5e4",
+          "md5": "b21c5730d5d8c9e564bb64bc10c9fd9c"
         }
       ]
     },
@@ -67,6 +67,17 @@
           }
         },
         {
+          "group": "io.github.mzmine",
+          "module": "utils"
+        },
+        {
+          "group": "com.vdurmont",
+          "module": "semver4j",
+          "version": {
+            "requires": "3.1.0"
+          }
+        },
+        {
           "group": "com.javax0.license3j",
           "module": "license3j",
           "version": {
@@ -99,11 +110,11 @@
         {
           "name": "user-client-1.0.0.jar",
           "url": "user-client-1.0.0.jar",
-          "size": 71410,
-          "sha512": "a2fad3ab6ce243f5655c410f614a50f1441280170938e68a6f838ef9868e765271a05681046a1d550dc8d1a092c366a66550786d310b49d9bdcb8e3171e4fc8b",
-          "sha256": "69f4475046312beec0d01466c5dc1cea34da5f6f8794f257a36563319e98c3c3",
-          "sha1": "35bfe87209562a9b052d48caef71b71c0c611b99",
-          "md5": "b1b7008f395ba86315b4b863976f25c3"
+          "size": 89726,
+          "sha512": "4f64ae5a02a8886cab3fdea347fb17753692f5fd50dbe3a7d15b7ffa8b00b5b29b2708a4cad9abc41721ebda18369ba47e73b1934735444da3d1b28a3b6e0bfc",
+          "sha256": "d2a00e388ddac4eee413bafc42ceb0642793dbdddf132af9f8d80dd16dcc53b6",
+          "sha1": "cef985768a4c3c665fd529372b2eb506c1bbd5e4",
+          "md5": "b21c5730d5d8c9e564bb64bc10c9fd9c"
         }
       ]
     }
