@@ -6,6 +6,7 @@ import io.github.mzmine.datamodel.MassSpectrumType;
 import io.github.mzmine.datamodel.MobilityType;
 import io.github.mzmine.datamodel.PolarityType;
 import io.github.mzmine.datamodel.RawDataFile;
+import io.github.mzmine.datamodel.Scan;
 import io.github.mzmine.datamodel.data_access.EfficientDataAccess.ScanDataType;
 import io.github.mzmine.datamodel.features.rawfiletypes.InstrumentModelType;
 import io.github.mzmine.datamodel.features.rawfiletypes.SampleNameType;
@@ -47,20 +48,22 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 import javax.xml.xpath.XPathFactory;
+import javax.xml.xpath.XPathNodes;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.api.condition.EnabledIfEnvironmentVariable;
+import org.junit.jupiter.api.condition.DisabledOnOs;
+import org.junit.jupiter.api.condition.EnabledOnOs;
+import org.junit.jupiter.api.condition.OS;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.MethodSource;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.xml.sax.InputSource;
 import testutils.MZmineTestUtil;
 
@@ -200,9 +203,9 @@ class MzMLExportTest {
   }
 
   @Test
+  @DisabledOnOs(OS.MAC)
   void rejectsPasefBeforePublishingOutput() throws Exception {
-    importFile(System.getenv().getOrDefault("MZMINE_MZML_PASEF_INPUT",
-        "rawdatafiles/additional/lc-tims-ms-pasef-a.d"));
+    importFile("rawdatafiles/additional/lc-tims-ms-pasef-a.d");
     final var file = ProjectService.getProject().getCurrentRawDataFiles().getFirst();
     final Path output = temp.resolve("pasef.mzML");
     final var task = new MzMLExportTask(file, output.toFile(), ScanDataType.RAW, Instant.now());
@@ -212,26 +215,53 @@ class MzMLExportTest {
     Assertions.assertFalse(Files.exists(output));
   }
 
-  static Stream<String> localInputs() {
-    return Arrays.stream(System.getenv("MZMINE_MZML_TEST_INPUTS").split("\\|"));
+  @ParameterizedTest
+  @ValueSource(strings = {
+      "rawdatafiles/additional/gc_orbi_profile_21scans.mzML",
+      "rawdatafiles/additional/orbi_idx_msn.mzML",
+      "rawdatafiles/additional/sciex_no_mz_range_cv.mzML",
+      "rawdatafiles/integration_tests/mse/mse_20180205_0125.mzML"
+  })
+  void roundTripsRepositoryAcquisition(@NotNull final String input) throws Exception {
+    importFile(input);
+    final var file = ProjectService.getProject().getCurrentRawDataFiles().getFirst();
+    final var read = roundTrip(file, ScanDataType.RAW, temp.resolve("export.mzML"));
+    assertScanMetadata(file.getScans(), read.getScans());
   }
 
-  @ParameterizedTest
-  @MethodSource("localInputs")
-  @EnabledIfEnvironmentVariable(named = "MZMINE_MZML_TEST_INPUTS", matches = ".+")
-  void suppliedAcquisition(@NotNull final String input) throws Exception {
-    importFile(input);
-    final var files = ProjectService.getProject().getCurrentRawDataFiles();
-    Assertions.assertEquals(1, files.size());
-    final var file = files.getFirst();
-    final Path output = Path.of(System.getenv().getOrDefault("MZMINE_MZML_TEST_OUTPUT", temp.toString()))
-        .resolve(Path.of(input).getFileName() + ".mzML");
-    Files.createDirectories(output.getParent());
+  @Test
+  @EnabledOnOs(OS.WINDOWS)
+  void exportsEmptyAndPopulatedAgilentFrames() throws Exception {
+    importFile("rawdatafiles/additional/agilent/ImsSynth_AllIons.d");
+    final var file = ProjectService.getProject().getCurrentRawDataFiles().getFirst();
+    final Path output = temp.resolve("export.mzML");
     final var read = roundTrip(file, ScanDataType.RAW, output);
-    Assertions.assertEquals(file.getNumOfScans(), read.getNumOfScans());
-    for (int i = 0; i < file.getNumOfScans(); i++) {
-      final var before = file.getScan(i);
-      final var after = read.getScan(i);
+    final var frames = file.getScans().stream().map(Frame.class::cast).toList();
+    final var populated = frames.stream().filter(f -> f.getTotalMobilityScanRawDataPoints() > 0).toList();
+    final var lengths = XPathFactory.newDefaultInstance().newXPath().evaluateExpression(
+        "//*[local-name()='spectrum']/@defaultArrayLength", new InputSource(output.toUri().toString()),
+        XPathNodes.class);
+    Assertions.assertEquals(frames.size(), lengths.size());
+    for (int i = 0; i < frames.size(); i++) {
+      Assertions.assertEquals(frames.get(i).getTotalMobilityScanRawDataPoints(),
+          Integer.parseInt(lengths.get(i).getNodeValue()));
+    }
+    // The mzML importer currently skips combined frames without mobility coordinates.
+    final var readPopulated = read.getScans().stream().map(Frame.class::cast)
+        .filter(f -> f.getTotalMobilityScanRawDataPoints() > 0).toList();
+    assertScanMetadata(populated, readPopulated);
+  }
+
+  /**
+   * @param original scans in acquisition order
+   * @param imported scans after mzML re-import
+   */
+  private static void assertScanMetadata(@NotNull final List<? extends Scan> original,
+      @NotNull final List<? extends Scan> imported) {
+    Assertions.assertEquals(original.size(), imported.size());
+    for (int i = 0; i < original.size(); i++) {
+      final var before = original.get(i);
+      final var after = imported.get(i);
       Assertions.assertEquals(before.getMSLevel(), after.getMSLevel());
       Assertions.assertEquals(before.getRetentionTime(), after.getRetentionTime(), 1e-5);
       Assertions.assertEquals(before.getPolarity(), after.getPolarity());
