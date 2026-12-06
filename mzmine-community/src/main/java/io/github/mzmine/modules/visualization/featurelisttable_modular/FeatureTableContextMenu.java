@@ -434,7 +434,8 @@ public class FeatureTableContextMenu extends ContextMenu {
       }
 
       final MenuItem deleteTopAnnotation = new ConditionalMenuItem(
-          "Delete selected " + listType.getHeaderString(), () -> selectedRow.get(listType) != null);
+          "Delete selected " + listType.getHeaderString(),
+          () -> selectedRow != null && selectedRow.get(listType) != null);
       deleteTopAnnotation.setOnAction(e -> {
         var value = selectedRow.get(listType);
         List<?> newList = new ArrayList<>(value);
