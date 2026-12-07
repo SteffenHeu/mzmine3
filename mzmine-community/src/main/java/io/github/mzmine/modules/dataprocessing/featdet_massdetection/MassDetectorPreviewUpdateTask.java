@@ -29,6 +29,7 @@ import io.github.mzmine.datamodel.MobilityScan;
 import io.github.mzmine.datamodel.Scan;
 import io.github.mzmine.javafx.mvci.FxUpdateTask;
 import io.github.mzmine.main.ConfigService;
+import io.github.mzmine.modules.dataprocessing.featdet_massdetection.local_max.AdaptiveLocalMaxMassDetector;
 import io.github.mzmine.modules.dataprocessing.featdet_massdetection.tims.FactorOfLowestImsMassDetector;
 import io.github.mzmine.modules.visualization.spectra.simplespectra.SpectraPlot;
 import io.github.mzmine.modules.visualization.spectra.simplespectra.SpectraVisualizerTab;
@@ -43,15 +44,16 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Runs the mass detection of the {@link MassDetectorSetupDialog} preview off the GUI thread, like
- * the {@link MassDetectionTask}, and adds the centroids and the preprocessed (e.g., smoothed)
- * series to the plot afterwards. Some detectors scan the whole raw file before the first spectrum
- * (e.g., the MS1 frame calibration of the IMS factor-of-lowest detector).
+ * the {@link MassDetectionTask}, and adds the centroids and the preprocessed (e.g., smoothed) series
+ * to the plot afterwards. Some detectors scan the whole raw file before the first spectrum (e.g.,
+ * the auto saturation threshold of the adaptive local maximum detector).
  */
 class MassDetectorPreviewUpdateTask extends FxUpdateTask<SpectraPlot> {
 
   static final String NAME = "Mass detection preview";
 
   private final @Nullable MassDetector massDetector;
+  private final @Nullable MassDetector previousDetector;
   private final @NotNull Scan scan;
 
   private double @Nullable [][] mzValues;
@@ -72,11 +74,7 @@ class MassDetectorPreviewUpdateTask extends FxUpdateTask<SpectraPlot> {
       @NotNull final Scan scan) {
     super(NAME, plot);
     this.massDetector = massDetector;
-    // Hand off the cache before debouncing. A superseded preview may never run.
-    if (massDetector instanceof FactorOfLowestImsMassDetector current
-        && previousDetector instanceof FactorOfLowestImsMassDetector previous) {
-      current.takeOverFileCache(previous);
-    }
+    this.previousDetector = previousDetector;
     this.scan = scan;
   }
 
@@ -84,6 +82,15 @@ class MassDetectorPreviewUpdateTask extends FxUpdateTask<SpectraPlot> {
   protected void process() {
     if (massDetector == null) {
       return;
+    }
+    // the auto saturation threshold scans the whole raw file, reuse it across parameter changes
+    if (massDetector instanceof AdaptiveLocalMaxMassDetector adaptive
+        && previousDetector instanceof AdaptiveLocalMaxMassDetector previous
+        && adaptive != previous) {
+      adaptive.takeOverFileCache(previous);
+    } else if (massDetector instanceof FactorOfLowestImsMassDetector current
+        && previousDetector instanceof FactorOfLowestImsMassDetector previous) {
+      current.takeOverFileCache(previous);
     }
     try {
       mzValues = massValues(massDetector, scan);
@@ -98,18 +105,26 @@ class MassDetectorPreviewUpdateTask extends FxUpdateTask<SpectraPlot> {
       final double[] preprocessed = provider.getLastPreprocessedIntensities();
       if (preprocessed != null && preprocessed.length == scan.getNumberOfDataPoints()) {
         final double[] mzs = new double[preprocessed.length];
+        final double[] intensities = new double[preprocessed.length];
         for (int i = 0; i < mzs.length; i++) {
           mzs[i] = scan.getMzValue(i);
+          // keep the zero edges of the raw peaks, smoothing spreads intensity onto them. A single
+          // zero between two non-zero points is inside a range and keeps its smoothed value.
+          final boolean zeroEdge =
+              scan.getIntensityValue(i) == 0 && (i == 0 || scan.getIntensityValue(i - 1) == 0
+                  || i == mzs.length - 1 || scan.getIntensityValue(i + 1) == 0);
+          intensities[i] = zeroEdge ? 0 : preprocessed[i];
         }
         preprocessedMzs = mzs;
-        preprocessedIntensities = preprocessed;
+        preprocessedIntensities = intensities;
       }
     }
   }
 
   /**
    * Mobility scans are centroided like in the {@link MassDetectionTask}: all mobility scans of the
-   * frame at once. Only the centroids of the selected mobility scan are returned.
+   * frame at once, which some detectors need (e.g., the saturation handling of the adaptive local
+   * maximum detector). Only the centroids of the selected mobility scan are returned.
    *
    * @return [mzs, intensities] of the scan
    */

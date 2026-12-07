@@ -33,8 +33,8 @@ import io.github.mzmine.modules.visualization.spectra.simplespectra.datasets.Sca
 import io.github.mzmine.parameters.ParameterSet;
 import io.github.mzmine.parameters.dialogs.ParameterSetupDialogWithScanPreview;
 import java.util.ArrayList;
+import java.util.List;
 import javafx.util.Duration;
-import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**
@@ -74,7 +74,7 @@ public class MassDetectorSetupDialog extends ParameterSetupDialogWithScanPreview
 
     // If there is some illegal value, show no centroids. The empty task still replaces older
     // previews, so they do not add their centroids.
-    final var errorMessages = new ArrayList<String>();
+    final List<String> errorMessages = new ArrayList<String>();
     final boolean paramsOK = parameterSet.checkParameterValues(errorMessages, true);
     MassDetector massDetector = null;
     if (paramsOK) {
@@ -87,7 +87,8 @@ public class MassDetectorSetupDialog extends ParameterSetupDialogWithScanPreview
       lastDetector = massDetector;
     }
 
-    // decision: run file calibration off the GUI thread and debounce fast parameter changes.
+    // decision: detection off the GUI thread, some detectors scan the whole raw file first (e.g.,
+    // auto saturation threshold). The delay accumulates fast parameter changes.
     previewScheduler.onTaskThreadDelayed(
         new MassDetectorPreviewUpdateTask(spectrumPlot, massDetector, previousDetector,
             previewScan), Duration.millis(100));
