@@ -44,16 +44,15 @@ import org.jetbrains.annotations.Nullable;
 
 /**
  * Runs the mass detection of the {@link MassDetectorSetupDialog} preview off the GUI thread, like
- * the {@link MassDetectionTask}, and adds the centroids and the preprocessed (e.g., smoothed) series
- * to the plot afterwards. Some detectors scan the whole raw file before the first spectrum (e.g.,
- * the auto saturation threshold of the adaptive local maximum detector).
+ * the {@link MassDetectionTask}, and adds the centroids and the preprocessed (e.g., smoothed)
+ * series to the plot afterwards. Some detectors scan the whole raw file before the first spectrum
+ * (e.g., the auto saturation threshold of the adaptive local maximum detector).
  */
 class MassDetectorPreviewUpdateTask extends FxUpdateTask<SpectraPlot> {
 
   static final String NAME = "Mass detection preview";
 
   private final @Nullable MassDetector massDetector;
-  private final @Nullable MassDetector previousDetector;
   private final @NotNull Scan scan;
 
   private double @Nullable [][] mzValues;
@@ -74,8 +73,38 @@ class MassDetectorPreviewUpdateTask extends FxUpdateTask<SpectraPlot> {
       @NotNull final Scan scan) {
     super(NAME, plot);
     this.massDetector = massDetector;
-    this.previousDetector = previousDetector;
+    // Share the file caches (whole raw file scans) before debouncing. A superseded preview may
+    // never run, the shared cache still reaches the next detector.
+    if (massDetector instanceof FactorOfLowestImsMassDetector current
+        && previousDetector instanceof FactorOfLowestImsMassDetector previous) {
+      current.takeOverFileCache(previous);
+    } else if (massDetector instanceof AdaptiveLocalMaxMassDetector current
+        && previousDetector instanceof AdaptiveLocalMaxMassDetector previous) {
+      current.takeOverFileCache(previous);
+    }
     this.scan = scan;
+  }
+
+  /**
+   * Mobility scans are centroided like in the {@link MassDetectionTask}: all mobility scans of the
+   * frame at once, which some detectors need (e.g., the saturation handling of the adaptive local
+   * maximum detector). Only the centroids of the selected mobility scan are returned.
+   *
+   * @return [mzs, intensities] of the scan
+   */
+  private static double @NotNull [][] massValues(@NotNull final MassDetector massDetector,
+      @NotNull final Scan scan) {
+    if (!(scan instanceof MobilityScan mobilityScan)) {
+      return massDetector.getMassValues(scan);
+    }
+    final List<double[][]> values = massDetector.getMobilityScanMassValues(
+        mobilityScan.getFrame().getMobilityScans());
+    if (massDetector instanceof PreprocessedIntensitiesProvider) {
+      // the frame path leaves the preprocessed intensities of the last mobility scan, redo the
+      // selected scan for the smoothed series
+      massDetector.getMassValues(scan);
+    }
+    return values.get(mobilityScan.getMobilityScanNumber());
   }
 
   @Override
@@ -83,15 +112,7 @@ class MassDetectorPreviewUpdateTask extends FxUpdateTask<SpectraPlot> {
     if (massDetector == null) {
       return;
     }
-    // the auto saturation threshold scans the whole raw file, reuse it across parameter changes
-    if (massDetector instanceof AdaptiveLocalMaxMassDetector adaptive
-        && previousDetector instanceof AdaptiveLocalMaxMassDetector previous
-        && adaptive != previous) {
-      adaptive.takeOverFileCache(previous);
-    } else if (massDetector instanceof FactorOfLowestImsMassDetector current
-        && previousDetector instanceof FactorOfLowestImsMassDetector previous) {
-      current.takeOverFileCache(previous);
-    }
+
     try {
       mzValues = massValues(massDetector, scan);
     } catch (IllegalArgumentException e) {
@@ -119,28 +140,6 @@ class MassDetectorPreviewUpdateTask extends FxUpdateTask<SpectraPlot> {
         preprocessedIntensities = intensities;
       }
     }
-  }
-
-  /**
-   * Mobility scans are centroided like in the {@link MassDetectionTask}: all mobility scans of the
-   * frame at once, which some detectors need (e.g., the saturation handling of the adaptive local
-   * maximum detector). Only the centroids of the selected mobility scan are returned.
-   *
-   * @return [mzs, intensities] of the scan
-   */
-  private static double @NotNull [][] massValues(@NotNull final MassDetector massDetector,
-      @NotNull final Scan scan) {
-    if (!(scan instanceof MobilityScan mobilityScan)) {
-      return massDetector.getMassValues(scan);
-    }
-    final List<double[][]> values = massDetector.getMobilityScanMassValues(
-        mobilityScan.getFrame().getMobilityScans());
-    if (massDetector instanceof PreprocessedIntensitiesProvider) {
-      // the frame path leaves the preprocessed intensities of the last mobility scan, redo the
-      // selected scan for the smoothed series
-      massDetector.getMassValues(scan);
-    }
-    return values.get(mobilityScan.getMobilityScanNumber());
   }
 
   @Override

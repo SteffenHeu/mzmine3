@@ -78,7 +78,7 @@ public class AdvancedSpectraImportParameters extends SimpleParameterSet {
   private static @NotNull ModuleOptionsEnumComboParameter<MassDetectors> createDetectorCombo(
       @NotNull final String name, @NotNull final String description) {
     final EnumMap<MassDetectors, ParameterSet> parameters = new EnumMap<>(MassDetectors.class);
-    for (final MassDetectors detector : MassDetectors.values()) {
+    for (final MassDetectors detector : MassDetectors.forImport()) {
       parameters.put(detector, detector.getModuleParameters());
     }
     parameters.put(MassDetectors.LOCAL_MAX_ADAPTIVE,

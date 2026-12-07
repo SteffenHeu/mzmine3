@@ -69,6 +69,33 @@ public enum MassDetectors implements ModuleOptionsEnum<MassDetector>, Descriptio
    */
   WAVELET, FACTOR_OF_LOWEST_IMS;
 
+  /**
+   * @return detectors that can process spectra before the full file is available
+   */
+  public static MassDetectors @NotNull [] forImport() {
+    return Arrays.stream(values()).filter(option -> option != FACTOR_OF_LOWEST_IMS)
+        .toArray(MassDetectors[]::new);
+  }
+
+  /**
+   * List of modules that contain the name and parameter class. Used by the parameters. use
+   * {@link MassDetector#create(ParameterSet)} to create the instance for processing
+   */
+  @NotNull
+  public static List<MassDetector> listModules() {
+    return Arrays.stream(values()).map(MassDetectors::getModuleInstance).toList();
+  }
+
+  /**
+   * Derive a mass detector with the following parameters
+   *
+   * @param params selected detector and the sub parameters of this detector
+   */
+  @NotNull
+  public static MassDetector createMassDetector(ValueWithParameters<MassDetectors> params) {
+    return params.value().createMassDetector(params.parameters());
+  }
+
   @Override
   public Class<? extends MassDetector> getModuleClass() {
     return switch (this) {
@@ -124,6 +151,11 @@ public enum MassDetectors implements ModuleOptionsEnum<MassDetector>, Descriptio
           Profile data only. Detects peaks by a continuous wavelet transform (Mexican hat) and an \
           absolute noise level. Use for noisy or low resolution profile data where simple local \
           maxima split peaks.""";
+      case FACTOR_OF_LOWEST_IMS -> """
+          Centroid data only. Especially for trapping instruments with varying number of peaks in scans, \
+          such as IMS data in which mobility scans are way sparser than frame spectra. Applies a fit \
+          that respects the sparseness and injection time of the data to get a consistent noise level \
+          for sparse and non sparse data.""";
     };
   }
 
@@ -157,23 +189,6 @@ public enum MassDetectors implements ModuleOptionsEnum<MassDetector>, Descriptio
   }
 
   /**
-   * @return detectors that can process spectra before the full file is available
-   */
-  public static MassDetectors @NotNull [] forImport() {
-    return Arrays.stream(values()).filter(option -> option != FACTOR_OF_LOWEST_IMS)
-        .toArray(MassDetectors[]::new);
-  }
-
-  /**
-   * List of modules that contain the name and parameter class. Used by the parameters. use
-   * {@link MassDetector#create(ParameterSet)} to create the instance for processing
-   */
-  @NotNull
-  public static List<MassDetector> listModules() {
-    return Arrays.stream(values()).map(MassDetectors::getModuleInstance).toList();
-  }
-
-  /**
    * Derive a mass detector with the following parameters
    *
    * @param parameters the parameter set of the sub parameters for this detector
@@ -181,15 +196,5 @@ public enum MassDetectors implements ModuleOptionsEnum<MassDetector>, Descriptio
   @NotNull
   public MassDetector createMassDetector(@NotNull ParameterSet parameters) {
     return getModuleInstance().create(parameters);
-  }
-
-  /**
-   * Derive a mass detector with the following parameters
-   *
-   * @param params selected detector and the sub parameters of this detector
-   */
-  @NotNull
-  public static MassDetector createMassDetector(ValueWithParameters<MassDetectors> params) {
-    return params.value().createMassDetector(params.parameters());
   }
 }
