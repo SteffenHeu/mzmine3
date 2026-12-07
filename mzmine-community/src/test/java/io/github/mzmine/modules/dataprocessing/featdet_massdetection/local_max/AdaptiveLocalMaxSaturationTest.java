@@ -404,6 +404,29 @@ class AdaptiveLocalMaxSaturationTest {
     Mockito.verify(file, Mockito.times(1)).getFrames();
   }
 
+  /**
+   * A superseded preview detector never processes a spectrum. It still passes the shared file cache
+   * on to the next detector.
+   */
+  @Test
+  void supersededDetectorPassesTheFileCacheOn() {
+    final SimpleMassSpectrum spectrum = clippedPeak();
+    final IMSRawDataFile file = imsFile(plateau(49_500), 80_000, 60_000, 40_000);
+    final Frame frame = spectrumMock(Frame.class, file, 1, spectrum);
+    final SaturationThresholdValue auto = new SaturationThresholdValue(
+        SaturationThresholdOption.AUTO, 0);
+
+    final AdaptiveLocalMaxMassDetector superseded = detector(auto);
+    final AdaptiveLocalMaxMassDetector next = detector(auto);
+    next.takeOverFileCache(superseded);
+    final double expectedMz = centroid(next.getMassValues(frame));
+
+    final AdaptiveLocalMaxMassDetector last = detector(auto);
+    last.takeOverFileCache(superseded);
+    Assertions.assertEquals(expectedMz, centroid(last.getMassValues(frame)), 1e-12);
+    Mockito.verify(file, Mockito.times(1)).getScans();
+  }
+
   @Test
   void plateauNeedsRepeatedMaximum() {
     final List<Double> values = new ArrayList<>();

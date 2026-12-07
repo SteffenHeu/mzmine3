@@ -35,6 +35,7 @@ import io.github.mzmine.parameters.dialogs.ParameterSetupDialogWithScanPreview;
 import java.util.ArrayList;
 import java.util.List;
 import javafx.util.Duration;
+import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
 /**

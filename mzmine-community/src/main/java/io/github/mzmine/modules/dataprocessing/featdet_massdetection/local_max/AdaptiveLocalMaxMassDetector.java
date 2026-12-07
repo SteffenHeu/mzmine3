@@ -43,9 +43,7 @@ import io.github.mzmine.parameters.ParameterSet;
 import io.github.mzmine.parameters.parametertypes.tolerances.MZTolerance;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.logging.Logger;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -95,13 +93,12 @@ public class AdaptiveLocalMaxMassDetector implements MassDetector, PreprocessedI
   private final @NotNull SaturationThresholdValue saturation;
 
   /**
-   * Raw file and its thresholds from the metadata or auto-derived, see
-   * {@link SaturationPlateauEstimator}. Guarded by {@link #resolveThreshold(MassSpectrum)}.
+   * Thresholds of the raw file from the metadata or auto-derived, see
+   * {@link SaturationPlateauEstimator}. Not final: {@link #takeOverFileCache} shares the cache of
+   * the previous preview detector.
    */
-  private @Nullable RawDataFile thresholdFile;
-  private final @NotNull Map<ThresholdKey, Double> fileThresholds = new HashMap<>();
-  // mobility scan saturation plateau per ms level, also decides if frames are saturated
-  private final @NotNull Map<Integer, Double> mobilityScanPlateaus = new HashMap<>();
+  private @NotNull SaturationThresholdCache cache = new SaturationThresholdCache();
+  // assumption: a race only logs the warning twice
   private boolean warnedMissingRawFile;
 
   public AdaptiveLocalMaxMassDetector() {
@@ -240,12 +237,13 @@ public class AdaptiveLocalMaxMassDetector implements MassDetector, PreprocessedI
    *   {@link #frameThreshold(IMSRawDataFile, int)}.</li>
    * </ul>
    * Raw file metadata and auto need the raw data file. Spectra without one (e.g., arrays during the
-   * import) get no saturation handling. The file thresholds are cached per file, synchronized
-   * because the import may share one detector between threads.
+   * import) get no saturation handling. The file thresholds are cached per file in the
+   * {@link SaturationThresholdCache}, which is synchronized because the import may share one
+   * detector between threads.
    *
    * @return the threshold, {@link Double#POSITIVE_INFINITY} for no saturation handling
    */
-  private synchronized double resolveThreshold(@NotNull final MassSpectrum spectrum) {
+  private double resolveThreshold(@NotNull final MassSpectrum spectrum) {
     final SaturationThresholdOption option = saturation.option();
     if (option == SaturationThresholdOption.OFF) {
       return saturationThreshold;
@@ -268,46 +266,43 @@ public class AdaptiveLocalMaxMassDetector implements MassDetector, PreprocessedI
     }
 
     final RawDataFile file = scan.getDataFile();
-    if (thresholdFile != file) {
-      thresholdFile = file;
-      fileThresholds.clear();
-      mobilityScanPlateaus.clear();
-    }
-    return fileThresholds.computeIfAbsent(
-        new ThresholdKey(scan instanceof MobilityScan, scan.getMSLevel()),
-        key -> fileThreshold(file, key, option));
+    final boolean mobilityScans = scan instanceof MobilityScan;
+    final int msLevel = scan.getMSLevel();
+    return cache.threshold(file, mobilityScans, msLevel, option,
+        () -> fileThreshold(file, mobilityScans, msLevel, option));
   }
 
   /**
+   * @param mobilityScans mobility scans or frames and other scans
    * @return the threshold from the raw file metadata (mobility scans only), the saturation plateau
    * or the frame rule, infinity if none applies
    */
-  private double fileThreshold(@NotNull final RawDataFile file, @NotNull final ThresholdKey key,
-      @NotNull final SaturationThresholdOption option) {
-    if (!key.mobilityScans() && file instanceof IMSRawDataFile imsFile) {
-      return frameThreshold(imsFile, key.msLevel());
+  private double fileThreshold(@NotNull final RawDataFile file, final boolean mobilityScans,
+      final int msLevel, @NotNull final SaturationThresholdOption option) {
+    if (!mobilityScans && file instanceof IMSRawDataFile imsFile) {
+      return frameThreshold(imsFile, msLevel);
     }
 
-    final String spectra = key.mobilityScans() ? "mobility scans" : "scans";
-    if (option == SaturationThresholdOption.RAW_FILE_METADATA && key.mobilityScans()) {
+    final String spectra = mobilityScans ? "mobility scans" : "scans";
+    if (option == SaturationThresholdOption.RAW_FILE_METADATA && mobilityScans) {
       final MobilityScanAbundanceLimits limits = file.getFileMetadata()
           .get(MobilityScanAbundanceLimitType.class);
-      final double limit = limits == null ? Double.NaN : limits.forMsLevel(key.msLevel());
+      final double limit = limits == null ? Double.NaN : limits.forMsLevel(msLevel);
       if (!Double.isNaN(limit)) {
         return SATURATION_LIMIT_FRACTION * limit;
       }
       logger.info("No abundance limit in the metadata of %s for MS%d %s, using auto".formatted(
-          file.getName(), key.msLevel(), spectra));
+          file.getName(), msLevel, spectra));
     }
 
     final double plateau =
-        key.mobilityScans() && file instanceof IMSRawDataFile imsFile ? mobilityScanPlateau(imsFile,
-            key.msLevel()) : SaturationPlateauEstimator.estimateScanPlateau(file, key.msLevel());
+        mobilityScans && file instanceof IMSRawDataFile imsFile ? cache.mobilityScanPlateau(imsFile,
+            msLevel) : SaturationPlateauEstimator.estimateScanPlateau(file, msLevel);
     final double threshold =
         Double.isNaN(plateau) ? Double.POSITIVE_INFINITY : SATURATION_LIMIT_FRACTION * plateau;
     logger.info(
         "Auto saturation threshold of %s MS%d %s: %.0f (plateau %.0f)".formatted(file.getName(),
-            key.msLevel(), spectra, threshold, plateau));
+            msLevel, spectra, threshold, plateau));
     return threshold;
   }
 
@@ -332,15 +327,15 @@ public class AdaptiveLocalMaxMassDetector implements MassDetector, PreprocessedI
   }
 
   private double frameThreshold(@NotNull final IMSRawDataFile file, final int msLevel) {
-    if (Double.isNaN(mobilityScanPlateau(file, msLevel))) {
+    final double mobilityScanPlateau = cache.mobilityScanPlateau(file, msLevel);
+    if (Double.isNaN(mobilityScanPlateau)) {
       logger.info(
           "No mobility scan saturation plateau in %s MS%d, frames are not saturated".formatted(
               file.getName(), msLevel));
       return Double.POSITIVE_INFINITY;
     }
     final double maxBasePeak = SaturationPlateauEstimator.maxScanBasePeak(file, msLevel);
-    final double threshold = frameSaturationThreshold(mobilityScanPlateau(file, msLevel),
-        maxBasePeak);
+    final double threshold = frameSaturationThreshold(mobilityScanPlateau, maxBasePeak);
     logger.info(
         "Saturation threshold of %s MS%d frames: %.0f (highest frame base peak %.0f)".formatted(
             file.getName(), msLevel, threshold, maxBasePeak));
@@ -348,47 +343,16 @@ public class AdaptiveLocalMaxMassDetector implements MassDetector, PreprocessedI
   }
 
   /**
-   * Takes over the file thresholds of a previous detector, so a new detector with changed
-   * parameters (e.g., in the preview) does not scan the whole raw file again. The saturation
-   * plateaus only depend on the data, the file thresholds also on the saturation threshold option.
-   * Waits until the previous detector finished resolving its thresholds.
+   * Shares the file cache of a previous detector, so a new detector with changed parameters (e.g.,
+   * in the preview) does not scan the whole raw file again. Does not block: the cache is shared, so
+   * it also reaches later detectors if the previous detector has not resolved anything yet. Call
+   * before this detector processes spectra.
    *
-   * @param previous detector of the same raw file, a different file is ignored on the next spectrum
+   * @param previous detector of the same raw file, a different file resets the cache on the next
+   *                 spectrum
    */
   public void takeOverFileCache(@NotNull final AdaptiveLocalMaxMassDetector previous) {
-    // decision: lock order is always new -> previous, so a chain of preview detectors waits for
-    // the older scan instead of starting a parallel one
-    synchronized (this) {
-      synchronized (previous) {
-        if (previous.thresholdFile == null) {
-          return;
-        }
-        thresholdFile = previous.thresholdFile;
-        fileThresholds.clear();
-        mobilityScanPlateaus.clear();
-        mobilityScanPlateaus.putAll(previous.mobilityScanPlateaus);
-        if (previous.saturation.option() == saturation.option()) {
-          fileThresholds.putAll(previous.fileThresholds);
-        }
-      }
-    }
-  }
-
-  /**
-   * @return the saturation plateau of the mobility scans of the ms level or NaN, cached per file
-   */
-  private double mobilityScanPlateau(@NotNull final IMSRawDataFile file, final int msLevel) {
-    return mobilityScanPlateaus.computeIfAbsent(msLevel,
-        level -> SaturationPlateauEstimator.estimateMobilityScanPlateau(file, level));
-  }
-
-  /**
-   * Thresholds are resolved per spectrum type and ms level of a file
-   *
-   * @param mobilityScans mobility scans or frames and other scans
-   */
-  private record ThresholdKey(boolean mobilityScans, int msLevel) {
-
+    cache = previous.cache;
   }
 
   @Override
