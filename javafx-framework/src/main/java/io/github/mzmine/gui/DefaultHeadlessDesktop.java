@@ -25,6 +25,8 @@
 
 package io.github.mzmine.gui;
 
+import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
+
 import io.github.mzmine.util.ExitCode;
 import java.net.URL;
 import java.util.function.Consumer;
@@ -98,6 +100,7 @@ public class DefaultHeadlessDesktop implements Desktop {
 
   @Override
   public ButtonType displayConfirmation(final String title, String msg, ButtonType... buttonTypes) {
+    if (DialogLoggerUtil.deferConfirmation()) return null;
     throw new UnsupportedOperationException();
   }
 
@@ -110,6 +113,7 @@ public class DefaultHeadlessDesktop implements Desktop {
   @Override
   public ButtonType createAlertWithOptOut(String title, String headerText, String message,
       String optOutMessage, Consumer<Boolean> optOutAction) {
+    if (DialogLoggerUtil.deferConfirmation()) return ButtonType.NO;
     logger.warning(title + "; " + headerText + "; " + message);
     return ButtonType.YES;
   }

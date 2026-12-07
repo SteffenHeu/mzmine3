@@ -34,6 +34,7 @@ import io.github.mzmine.javafx.concurrent.threading.FxThread;
 import io.github.mzmine.javafx.dialogs.NotificationService.NotificationType;
 import io.github.mzmine.javafx.properties.PropertyUtils;
 import io.github.mzmine.javafx.util.FxTextUtils;
+import io.github.mzmine.taskcontrol.DelegatedExecution;
 import java.util.List;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -86,8 +87,14 @@ public class DialogLoggerUtil {
     return ScopedValue.where(confirmationRequested, requested).call(validation::getAsBoolean) && !requested.get();
   }
 
-  /** @return whether the current synchronous validation must defer this dialog to native review */
-  private static boolean deferConfirmation() {
+  /**
+   * Stops a delegated job or records a deferred confirmation during synchronous validation.
+   *
+   * @return whether synchronous validation must defer the confirmation
+   */
+  public static boolean deferConfirmation() {
+    DelegatedExecution.requireUserDecision(
+        "mzmine needs a user decision to continue. Review the inputs and submit a revised job.");
     if (!confirmationRequested.isBound()) return false;
     confirmationRequested.get().set(true);
     return true;
@@ -133,7 +140,7 @@ public class DialogLoggerUtil {
       logger.info(title + ": " + message);
     }
 
-    if (DesktopService.isHeadLess()) {
+    if (DesktopService.isHeadLess() || DelegatedExecution.current() != null) {
       return;
     }
     if (modal) {
@@ -161,7 +168,7 @@ public class DialogLoggerUtil {
    */
   public static void showMessageDialog(String title, boolean modal, String message) {
     logger.info(title + ": " + message);
-    if (DesktopService.isHeadLess()) {
+    if (DesktopService.isHeadLess() || DelegatedExecution.current() != null) {
       return;
     }
 
@@ -554,7 +561,8 @@ public class DialogLoggerUtil {
   @Nullable
   public static <T> T showAndWaitChoiceDialog(T selected, List<T> options, String title,
       String content) {
-    ChoiceDialog<T> choiceDialog = new ChoiceDialog<>(selected, options);
+    if (deferConfirmation()) return null;
+    final ChoiceDialog<T> choiceDialog = new ChoiceDialog<>(selected, options);
     // applies style and more
     applyFocusedWindowStyle(choiceDialog);
     choiceDialog.setTitle(title);

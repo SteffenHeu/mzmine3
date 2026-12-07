@@ -8,12 +8,14 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.github.mzmine.taskcontrol.AbstractTask;
+import io.github.mzmine.taskcontrol.DelegatedExecution;
 import io.github.mzmine.taskcontrol.TaskPriority;
 import io.github.mzmine.taskcontrol.TaskStatus;
 import java.time.Instant;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 
 class WrappedTaskTest {
@@ -71,7 +73,42 @@ class WrappedTaskTest {
     assertTrue(wrappedTask.isExecutionComplete());
   }
 
-  private static final class BlockingTask extends AbstractTask {
+  @Test
+  void delegatedDecisionReachesWorkersAndPreventsQueuedWorkFromStarting()
+      throws InterruptedException {
+    final var execution = new DelegatedExecution();
+    final var first = new BlockingTask() {
+      @Override
+      public void run() {
+        final var nested = new BlockingTask() {
+          @Override
+          public void run() {
+            DelegatedExecution.requireUserDecision("Specify an approved feature limit.");
+          }
+        };
+        new WrappedTask(nested, TaskPriority.NORMAL).run();
+        Assertions.assertEquals(TaskStatus.ERROR, nested.getStatus());
+        setStatus(nested.getStatus());
+      }
+    };
+    final var queued = new BlockingTask();
+    final var wrapped = execution.call(() -> new WrappedTask(first, TaskPriority.NORMAL));
+    final var sibling = execution.call(() -> new WrappedTask(queued, TaskPriority.NORMAL));
+    final var worker = new Thread(wrapped::run);
+    worker.start();
+    worker.join(2_000);
+    sibling.run();
+
+    Assertions.assertFalse(worker.isAlive());
+    Assertions.assertEquals(TaskStatus.ERROR, first.getStatus());
+    Assertions.assertEquals("Specify an approved feature limit.", execution.stopReason());
+    Assertions.assertEquals(TaskStatus.CANCELED, queued.getStatus());
+    Assertions.assertFalse(queued.wasRun.get());
+    Assertions.assertTrue(sibling.isExecutionComplete());
+    Assertions.assertNull(DelegatedExecution.current());
+  }
+
+  private static class BlockingTask extends AbstractTask {
 
     private final CountDownLatch started = new CountDownLatch(1);
     private final CountDownLatch release = new CountDownLatch(1);

@@ -25,7 +25,9 @@
 package io.github.mzmine.javafx.concurrent.threading;
 
 import io.github.mzmine.gui.DesktopService;
+import io.github.mzmine.taskcontrol.DelegatedExecution;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javafx.application.Platform;
@@ -121,10 +123,21 @@ public class FxThread {
     }
 
     // queue on JavaFX thread and wait for completion
-    final CountDownLatch doneLatch = new CountDownLatch(1);
+    final var execution = DelegatedExecution.current();
+    final var decision = new AtomicReference<DelegatedExecution.DecisionRequiredException>();
+    final var doneLatch = new CountDownLatch(1);
     Platform.runLater(() -> {
       try {
-        action.run();
+        if (execution == null) {
+          action.run();
+        } else {
+          execution.call(() -> {
+            action.run();
+            return null;
+          });
+        }
+      } catch (DelegatedExecution.DecisionRequiredException stop) {
+        decision.set(stop);
       } finally {
         doneLatch.countDown();
       }
@@ -134,6 +147,10 @@ public class FxThread {
       doneLatch.await();
     } catch (InterruptedException e) {
       logger.log(Level.WARNING, e.getMessage(), e);
+    }
+    final var stop = decision.get();
+    if (stop != null) {
+      throw stop;
     }
   }
 
