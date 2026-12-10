@@ -129,8 +129,11 @@ class BatchInputSelectionTest {
           setStatus(TaskStatus.PROCESSING);
           produced.addDescriptionOfAppliedTask(
               new SimpleFeatureListAppliedMethod(producer, producerParameters, callTime));
+          // A separate run inherits the input table's applied method history.
           unrelated.addDescriptionOfAppliedTask(
-              new SimpleFeatureListAppliedMethod(producer, producerParameters, callTime.minusSeconds(1)));
+              new SimpleFeatureListAppliedMethod(producer, producerParameters, callTime));
+          unrelated.addDescriptionOfAppliedTask(
+              new SimpleFeatureListAppliedMethod(producer, producerParameters, callTime.plusSeconds(1)));
           project.addFeatureList(produced);
           CompletableFuture.runAsync(() -> project.addFeatureList(unrelated)).join();
           setStatus(TaskStatus.FINISHED);

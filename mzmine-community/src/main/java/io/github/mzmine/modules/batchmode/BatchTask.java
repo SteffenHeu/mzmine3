@@ -667,9 +667,14 @@ public class BatchTask extends AbstractTask {
    */
   private static boolean hasStepProvenance(final @NotNull List<FeatureListAppliedMethod> appliedMethods,
       final @NotNull MZmineProcessingModule module, final @NotNull Instant callTime) {
-    return new ArrayList<>(appliedMethods).stream().anyMatch(applied ->
-        callTime.equals(applied.getModuleCallDate()) && applied.getModule() != null
-            && applied.getModule().getClass() == module.getClass());
+    final var history = new ArrayList<>(appliedMethods);
+    if (history.isEmpty()) {
+      return false;
+    }
+    // A derived table can inherit the producing step's history from its inputs.
+    final var last = history.getLast();
+    return callTime.equals(last.getModuleCallDate()) && last.getModule() != null
+        && last.getModule().getClass() == module.getClass();
   }
 
   /**
