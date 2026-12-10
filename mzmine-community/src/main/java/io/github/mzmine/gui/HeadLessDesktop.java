@@ -29,6 +29,7 @@ import io.github.mzmine.datamodel.RawDataFile;
 import io.github.mzmine.datamodel.features.FeatureList;
 import io.github.mzmine.gui.mainwindow.MZmineTab;
 import io.github.mzmine.gui.mainwindow.tasksview.TasksViewController;
+import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
 import io.github.mzmine.util.ExitCode;
 import io.github.mzmine.util.spectraldb.entry.SpectralLibrary;
 import io.mzio.mzmine.startup.MZmineExit;
@@ -158,6 +159,7 @@ public class HeadLessDesktop implements MZmineDesktop {
 
   @Override
   public ButtonType displayConfirmation(final String title, String msg, ButtonType... buttonTypes) {
+    if (DialogLoggerUtil.deferConfirmation()) return null;
     throw new UnsupportedOperationException();
   }
 
@@ -170,6 +172,7 @@ public class HeadLessDesktop implements MZmineDesktop {
   @Override
   public ButtonType createAlertWithOptOut(String title, String headerText, String message,
       String optOutMessage, Consumer<Boolean> optOutAction) {
+    if (DialogLoggerUtil.deferConfirmation()) return ButtonType.NO;
     logger.warning(title + "; " + headerText + "; " + message);
     return ButtonType.YES;
   }

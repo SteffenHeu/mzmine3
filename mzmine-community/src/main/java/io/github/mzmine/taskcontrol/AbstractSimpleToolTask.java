@@ -85,6 +85,8 @@ public abstract class AbstractSimpleToolTask extends AbstractTask {
       if (!isCanceled()) {
         setStatus(TaskStatus.FINISHED);
       }
+    } catch (DelegatedExecution.DecisionRequiredException decision) {
+      error(decision.getMessage());
     } catch (Throwable e) {
       logger.log(Level.SEVERE, "Unhandled exception " + e.getMessage() + " while processing task "
                                + getTaskDescription(), e);

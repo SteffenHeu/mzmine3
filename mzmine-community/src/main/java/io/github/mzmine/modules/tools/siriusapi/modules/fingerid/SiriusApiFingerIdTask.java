@@ -41,6 +41,7 @@ import io.github.mzmine.modules.tools.siriusapi.SiriusToMzmine;
 import io.github.mzmine.parameters.ParameterSet;
 import io.github.mzmine.parameters.parametertypes.HiddenParameter;
 import io.github.mzmine.taskcontrol.AbstractFeatureListTask;
+import io.github.mzmine.taskcontrol.DelegatedExecution;
 import io.github.mzmine.util.FeatureTableFXUtil;
 import io.github.mzmine.util.FeatureUtils;
 import io.github.mzmine.util.MemoryMapStorage;
@@ -90,11 +91,14 @@ public class SiriusApiFingerIdTask extends AbstractFeatureListTask {
   @Override
   protected void process() {
 
-    final List<FeatureListRow> rows =
-        idStr.isBlank() ? flist.getRows() : FeatureUtils.idStringToRows(flist, idStr);
+    // decision: both the feature limit and the submission use the same selected rows.
+    final List<FeatureListRow> rows = List.copyOf(
+        idStr.isBlank() ? flist.getRows() : FeatureUtils.idStringToRows(flist, idStr));
 
-    if (!checkFeatureCount(rows)) {
-      cancel();
+    if (!checkFeatureCount(rows.size())) {
+      if (!isCanceled()) {
+        cancel();
+      }
       return;
     }
 
@@ -129,11 +133,30 @@ public class SiriusApiFingerIdTask extends AbstractFeatureListTask {
     }
   }
 
-  private boolean checkFeatureCount(List<FeatureListRow> rows) {
-
-    if (rows.size() <= FEATURE_COUNT_THRESHOLD) {
+  /**
+   * @param count selected features for this submission
+   * @return whether this run has permission to process the selected features
+   */
+  boolean checkFeatureCount(final int count) {
+    final var maximum = parameters.getOptionalValue(SiriusApiFingerIdParameters.maximumFeatureCount);
+    if (maximum.isPresent()) {
+      if (count <= maximum.get()) {
+        return true;
+      }
+      final String reason = ("SIRIUS selected %d features, exceeding the authorized maximum of %d. "
+          + "Revise the selection or authorize a new maximum before submitting a new job.")
+          .formatted(count, maximum.get());
+      DelegatedExecution.requireUserDecision(reason);
+      error(reason);
+      return false;
+    }
+    if (count <= FEATURE_COUNT_THRESHOLD) {
       return true;
     }
+
+    DelegatedExecution.requireUserDecision(
+        ("SIRIUS selected %d features. For more than %d, authorize a Maximum feature count "
+            + "and submit a new job.").formatted(count, FEATURE_COUNT_THRESHOLD));
 
     final HiddenParameter<Map<String, Boolean>> optOutParam = ConfigService.getConfiguration()
         .getPreferences().getParameter(MZminePreferences.siriusCountWarningOptOut);
@@ -153,7 +176,7 @@ public class SiriusApiFingerIdTask extends AbstractFeatureListTask {
 
       final TextFlow message = FxTextFlows.newTextFlow(FxTexts.text(
           "You are trying to compute %d features in Sirius. This may take a considerable amount of time. Do you want to continue?".formatted(
-              rows.size())));
+              count)));
       final ButtonType result = DialogLoggerUtil.createAlertWithOptOutBlocking("Warning",
           "Confirmation required", message, "Do not show again", optedOut -> {
             optOutParam.getValue().put(userHash, optedOut);

@@ -25,6 +25,7 @@
 
 package io.github.mzmine.taskcontrol.impl;
 
+import io.github.mzmine.taskcontrol.DelegatedExecution;
 import io.github.mzmine.taskcontrol.Task;
 import io.github.mzmine.taskcontrol.TaskPriority;
 import io.github.mzmine.taskcontrol.TaskStatus;
@@ -46,6 +47,7 @@ public class WrappedTask implements Task {
   private static final Logger logger = Logger.getLogger(WrappedTask.class.getName());
   private Task task;
   private final Property<TaskPriority> priority;
+  private final @Nullable DelegatedExecution delegatedExecution = DelegatedExecution.current();
   private volatile boolean running = false;
   private volatile @Nullable Future<?> future;
   private final AtomicBoolean cancellationDelivered = new AtomicBoolean();
@@ -185,7 +187,19 @@ public class WrappedTask implements Task {
         logger.info("Starting processing of task " + actualTask.getTaskDescription());
 
         // Process the actual task
-        actualTask.run();
+        if (delegatedExecution == null) {
+          actualTask.run();
+        } else {
+          delegatedExecution.call(() -> {
+            // decision: tasks already running may finish. Queued work must not start after a stop.
+            if (delegatedExecution.stopReason() == null) {
+              actualTask.run();
+            } else {
+              cancel();
+            }
+            return null;
+          });
+        }
 
         // Check if task finished with an error
         if (actualTask.getStatus() == TaskStatus.ERROR) {
@@ -205,6 +219,8 @@ public class WrappedTask implements Task {
                       + actualTask.getStatus());
         }
 
+      } catch (DelegatedExecution.DecisionRequiredException decision) {
+        actualTask.error(decision.getMessage());
       } catch (Throwable e) {
         /*
          * This should never happen, it means the task did not handle its exception properly, or there

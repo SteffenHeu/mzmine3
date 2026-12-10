@@ -44,6 +44,20 @@ public class BatchModeParameters extends SimpleParameterSet {
   public static final AdvancedParametersParameter<AdvancedBatchModeParameters> advanced = new AdvancedParametersParameter<>(
       new AdvancedBatchModeParameters());
 
+  private boolean projectBoundExecution;
+
+  /**
+   * @param enabled whether this invocation is approved for the active project only
+   */
+  public void setProjectBoundExecution(final boolean enabled) {
+    projectBoundExecution = enabled;
+  }
+
+  /** @return whether the invocation is restricted to its original project */
+  boolean isProjectBoundExecution() {
+    return projectBoundExecution;
+  }
+
   public BatchModeParameters() {
     super(
         "https://mzmine.github.io/mzmine_documentation/workflows/batch_processing/batch-processing.html",
