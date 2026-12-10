@@ -5,6 +5,8 @@ import io.github.mzmine.datamodel.features.ModularFeatureListRow;
 import io.github.mzmine.gui.DefaultHeadlessDesktop;
 import io.github.mzmine.gui.HeadLessDesktop;
 import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
+import io.github.mzmine.modules.tools.siriusapi.MzmineToSirius;
+import io.github.mzmine.modules.tools.siriusapi.Sirius;
 import io.github.mzmine.parameters.parametertypes.selectors.FeatureListsSelection;
 import io.github.mzmine.project.ProjectService;
 import io.github.mzmine.taskcontrol.DelegatedExecution;
@@ -12,13 +14,34 @@ import io.github.mzmine.taskcontrol.TaskStatus;
 import io.github.mzmine.util.XMLUtils;
 import java.time.Instant;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicInteger;
 import javafx.scene.control.ButtonType;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.mockito.Mockito;
 
 class SiriusApiFingerIdTaskTest {
+
+  @Test
+  void exportsOnlyTheRowsUsedForTheFeatureCountDecision() {
+    final var list = new ModularFeatureList("Sirius decision fixture", null);
+    final var task = task(51, list);
+    final var exportedCount = new AtomicInteger();
+    try (final var sirius = Mockito.mockConstruction(Sirius.class,
+        (_, _) -> list.addRow(new ModularFeatureListRow(list, 52)));
+        final var exporter = Mockito.mockStatic(MzmineToSirius.class)) {
+      exporter.when(() -> MzmineToSirius.exportToSiriusUnique(Mockito.any(), Mockito.anyList()))
+          .thenAnswer(call -> {
+            exportedCount.set(call.<List<?>>getArgument(1).size());
+            throw new IllegalStateException("Stop after recording the export inputs");
+          });
+      task.run();
+      Assertions.assertEquals(51, exportedCount.get());
+      Assertions.assertEquals(52, list.getNumberOfRows());
+    }
+  }
 
   @Test
   void stopsBeforeSubmissionWhenTheSelectedCountNeedsApproval() {
@@ -92,8 +115,17 @@ class SiriusApiFingerIdTaskTest {
    * @return task configured with 51 synthetic features
    */
   private @NotNull SiriusApiFingerIdTask task(final @Nullable Integer maximum) {
+    return task(maximum, new ModularFeatureList("Sirius decision fixture", null));
+  }
+
+  /**
+   * @param maximum per-job feature limit, if selected
+   * @param list synthetic list to populate
+   * @return task configured with 51 synthetic features
+   */
+  private @NotNull SiriusApiFingerIdTask task(final @Nullable Integer maximum,
+      final @NotNull ModularFeatureList list) {
     final var project = ProjectService.getProject();
-    final var list = new ModularFeatureList("Sirius decision fixture", null);
     for (int i = 1; i <= 51; i++) {
       list.addRow(new ModularFeatureListRow(list, i));
     }

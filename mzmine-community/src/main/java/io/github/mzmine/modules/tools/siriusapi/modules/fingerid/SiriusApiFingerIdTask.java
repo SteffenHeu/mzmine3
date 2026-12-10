@@ -91,8 +91,9 @@ public class SiriusApiFingerIdTask extends AbstractFeatureListTask {
   @Override
   protected void process() {
 
-    final List<FeatureListRow> rows =
-        idStr.isBlank() ? flist.getRows() : FeatureUtils.idStringToRows(flist, idStr);
+    // decision: both the feature limit and the submission use the same selected rows.
+    final List<FeatureListRow> rows = List.copyOf(
+        idStr.isBlank() ? flist.getRows() : FeatureUtils.idStringToRows(flist, idStr));
 
     if (!checkFeatureCount(rows.size())) {
       if (!isCanceled()) {
