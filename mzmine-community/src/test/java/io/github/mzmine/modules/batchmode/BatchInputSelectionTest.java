@@ -26,6 +26,9 @@
 package io.github.mzmine.modules.batchmode;
 
 import io.github.mzmine.datamodel.features.ModularFeatureList;
+import io.github.mzmine.gui.DesktopService;
+import io.github.mzmine.javafx.concurrent.threading.FxThread;
+import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
 import io.github.mzmine.main.MZmineCore;
 import io.github.mzmine.modules.MZmineProcessingModule;
 import io.github.mzmine.modules.impl.MZmineProcessingStepImpl;
@@ -39,6 +42,7 @@ import io.github.mzmine.parameters.parametertypes.selectors.RawDataFilesSelectio
 import io.github.mzmine.parameters.parametertypes.selectors.RawDataFilesSelectionType;
 import io.github.mzmine.project.ProjectService;
 import io.github.mzmine.project.impl.MZmineProjectImpl;
+import io.github.mzmine.taskcontrol.DelegatedExecution;
 import io.github.mzmine.taskcontrol.TaskStatus;
 import io.github.mzmine.util.ExitCode;
 import java.time.Instant;
@@ -46,9 +50,100 @@ import java.util.ArrayList;
 import java.util.List;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
+import org.jetbrains.annotations.NotNull;
 import org.mockito.Mockito;
 
 class BatchInputSelectionTest {
+
+  @ParameterizedTest
+  @ValueSource(booleans = {false, true})
+  void approvedBatchStopsBeforeTheNextStepWhenTheProjectChanges(final boolean desktopApproval) {
+    final var manager = ProjectService.getProjectManager();
+    final var previous = manager.getCurrentProject();
+    final var approved = new MZmineProjectImpl();
+    final var replacement = new MZmineProjectImpl();
+    final var first = Mockito.mock(MZmineProcessingModule.class);
+    final var next = Mockito.mock(MZmineProcessingModule.class);
+    Mockito.when(first.runModule(Mockito.same(approved), Mockito.any(), Mockito.any(),
+        Mockito.any())).thenAnswer(_ -> {
+      manager.setCurrentProject(replacement);
+      return ExitCode.OK;
+    });
+
+    try {
+      manager.setCurrentProject(approved);
+      final var execution = new DelegatedExecution();
+      final BatchTask task;
+      if (desktopApproval) {
+        task = createBatch(true, first, next);
+        task.run();
+      } else {
+        task = execution.call(() -> createBatch(false, first, next));
+        execution.call(() -> {
+          task.run();
+          return null;
+        });
+      }
+
+      Assertions.assertEquals(TaskStatus.CANCELED, task.getStatus(), task.getErrorMessage());
+      Assertions.assertEquals(1, task.getCurrentStepNumber());
+      Mockito.verify(next, Mockito.never()).runModule(Mockito.any(), Mockito.any(), Mockito.any(),
+          Mockito.any());
+    } finally {
+      manager.setCurrentProject(previous);
+    }
+  }
+
+  @Test
+  void delegatedBatchErrorAndValidationDoNotQueueDesktopAlerts() {
+    final var refuses = Mockito.mock(MZmineProcessingModule.class);
+    Mockito.when(refuses.runModule(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+        .thenReturn(ExitCode.ERROR);
+    final var needsDecision = Mockito.mock(MZmineProcessingModule.class);
+    Mockito.when(needsDecision.runModule(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
+        .thenAnswer(_ -> {
+          DelegatedExecution.requireUserDecision("Confirm this test operation");
+          return ExitCode.OK;
+        });
+
+    final var refused = createBatch(false, refuses);
+    final var stopped = createBatch(false, needsDecision);
+    try (final var desktop = Mockito.mockStatic(DesktopService.class);
+        final var alerts = Mockito.mockStatic(DialogLoggerUtil.class);
+        final var fx = Mockito.mockStatic(FxThread.class)) {
+      desktop.when(DesktopService::isGUI).thenReturn(true);
+      final var execution = new DelegatedExecution();
+      execution.call(() -> {
+        refused.run();
+        stopped.run();
+        return null;
+      });
+      Assertions.assertEquals(TaskStatus.ERROR, refused.getStatus());
+      Assertions.assertEquals(TaskStatus.ERROR, stopped.getStatus());
+      Assertions.assertEquals("Confirm this test operation", execution.stopReason());
+      alerts.verifyNoInteractions();
+      fx.verifyNoInteractions();
+    }
+  }
+
+  /**
+   * @param desktopApproval whether this is an approved project-specific desktop invocation
+   * @param modules parameterless processing steps
+   * @return the batch for the current project
+   */
+  private static @NotNull BatchTask createBatch(final boolean desktopApproval,
+      final @NotNull MZmineProcessingModule... modules) {
+    final var queue = new BatchQueue();
+    for (final var module : modules) {
+      queue.add(new MZmineProcessingStepImpl<>(module, new SimpleParameterSet().cloneParameterSet()));
+    }
+    final var parameters = (BatchModeParameters) new BatchModeParameters().cloneParameterSet();
+    parameters.setParameter(BatchModeParameters.batchQueue, queue);
+    parameters.setProjectBoundExecution(desktopApproval);
+    return new BatchTask(ProjectService.getProject(), parameters, Instant.now());
+  }
 
   @Test
   void leadingInPlaceStepPassesItsInputsToBatchLastSelections() throws Exception {

@@ -52,6 +52,7 @@ import io.github.mzmine.parameters.parametertypes.selectors.RawDataFilesParamete
 import io.github.mzmine.parameters.parametertypes.selectors.RawDataFilesSelection;
 import io.github.mzmine.project.ProjectService;
 import io.github.mzmine.taskcontrol.AbstractTask;
+import io.github.mzmine.taskcontrol.DelegatedExecution;
 import io.github.mzmine.taskcontrol.Task;
 import io.github.mzmine.taskcontrol.TaskController;
 import io.github.mzmine.taskcontrol.TaskPriority;
@@ -95,6 +96,7 @@ public class BatchTask extends AbstractTask {
    */
   public static final String WHOLE_BATCH_NAME = "WHOLE BATCH";
   private final BatchQueue queue;
+  private final @Nullable MZmineProject boundProject;
   private final AtomicReference<@Nullable ThreadPoolTask> activeThreadPoolTask =
       new AtomicReference<>();
   private final AtomicReference<@Nullable WrappedTask[]> activeWrappedTasks = new AtomicReference<>();
@@ -141,6 +143,9 @@ public class BatchTask extends AbstractTask {
 
     setName("Batch task");
     this.queue = parameters.getParameter(BatchModeParameters.batchQueue).getValue();
+    boundProject = DelegatedExecution.current() != null
+        || parameters instanceof BatchModeParameters batch && batch.isProjectBoundExecution()
+        ? project : null;
 
     // advanced parameters
     useAdvanced = false;
@@ -226,12 +231,11 @@ public class BatchTask extends AbstractTask {
       error(e.getMessage(), e instanceof Exception ? (Exception) e : null);
       // in case of an exception
       // regular errors are already handled in the runBatchQueue methods
-      if (getErrorMessage() != null && !getErrorMessage().isBlank()) {
-        if (DesktopService.isGUI()) {
-          FxThread.runLater(
-              () -> DialogLoggerUtil.showErrorDialog("EXCEPTION Batch had errors and stopped",
-                  getErrorMessage()));
-        }
+      if (DelegatedExecution.current() == null && DesktopService.isGUI()
+          && getErrorMessage() != null && !getErrorMessage().isBlank()) {
+        FxThread.runLater(
+            () -> DialogLoggerUtil.showErrorDialog("EXCEPTION Batch had errors and stopped",
+                getErrorMessage()));
       }
       // still report the steps that did finish before the exception
       finishBatchMeasurements(batchStart, false);
@@ -282,6 +286,9 @@ public class BatchTask extends AbstractTask {
     String datasetName = "";
     // Process individual batch steps
     for (int i = 0; i < totalSteps; i++) {
+      if (!checkBoundProject()) {
+        return;
+      }
       // at the end of one dataset, clear the project and start over again
       if (useAdvanced && currentStep() == 0 && subDirectories != null) {
         // clear the old project
@@ -370,9 +377,11 @@ public class BatchTask extends AbstractTask {
       // If we are canceled or ran into error, stop here
       if (getStatus() == TaskStatus.ERROR) {
         errorDataset++;
-        DialogLoggerUtil.showDialog(AlertType.ERROR, "Batch processing error",
-            "An error occurred while processing batch step %d.\n%s".formatted(stepNumber + 1,
-                getErrorMessage()), false);
+        if (DelegatedExecution.current() == null) {
+          DialogLoggerUtil.showDialog(AlertType.ERROR, "Batch processing error",
+              "An error occurred while processing batch step %d.\n%s".formatted(stepNumber + 1,
+                  getErrorMessage()), false);
+        }
         if (skipOnError && datasets - currentDataset > 0) {
           // skip to next dataset
           logger.info("Error in dataset: " + datasetName + " total error datasets:" + errorDataset);
@@ -588,6 +597,9 @@ public class BatchTask extends AbstractTask {
     final Instant moduleCallDate = Instant.now();
     logger.finest(() -> "Module " + method.getName() + " called at " + moduleCallDate.toString()
         + " with parameters " + batchStepParameters.cloneParameterSet(true).toString());
+    if (!checkBoundProject()) {
+      return;
+    }
     final ExitCode exitCode = method.runModule(getProject(), batchStepParameters, currentStepTasks,
         moduleCallDate);
     logger.finest(
@@ -596,6 +608,10 @@ public class BatchTask extends AbstractTask {
     if (exitCode != ExitCode.OK) {
       setStatus(TaskStatus.ERROR);
       setErrorMessage("Could not start batch step " + method.getName());
+      return;
+    }
+
+    if (!checkBoundProject()) {
       return;
     }
 
@@ -830,8 +846,18 @@ public class BatchTask extends AbstractTask {
     }
   }
 
-  private MZmineProject getProject() {
-    return ProjectService.getProject();
+  /** @return whether this run can continue in the reviewed project */
+  private boolean checkBoundProject() {
+    if (boundProject != null && ProjectService.getProject() != boundProject) {
+      cancel();
+      return false;
+    }
+    return true;
+  }
+
+  /** @return the reviewed project, or the active project for ordinary desktop batches */
+  private @NotNull MZmineProject getProject() {
+    return boundProject == null ? ProjectService.getProject() : boundProject;
   }
 
   /**
