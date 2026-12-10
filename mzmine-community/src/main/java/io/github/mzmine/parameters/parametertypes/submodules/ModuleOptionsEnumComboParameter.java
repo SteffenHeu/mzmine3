@@ -124,13 +124,6 @@ public class ModuleOptionsEnumComboParameter<EnumType extends Enum<EnumType> & M
   }
 
 
-  /**
-   * @return configured algorithms and their branch-specific parameters in display order
-   */
-  public @NotNull Map<EnumType, ParameterSet> getOptions() {
-    return Collections.unmodifiableMap(parametersMap);
-  }
-
   public ParameterSet getEmbeddedParameters(EnumType option) {
     return parametersMap.get(option);
   }
@@ -266,6 +259,13 @@ public class ModuleOptionsEnumComboParameter<EnumType extends Enum<EnumType> & M
     for (var params : parametersMap.values()) {
       params.setSkipSensitiveParameters(skipSensitiveParameters);
     }
+  }
+
+  /**
+   * @return configured algorithms and their branch-specific parameters in display order
+   */
+  public @NotNull Map<EnumType, ParameterSet> getOptions() {
+    return Collections.unmodifiableMap(parametersMap);
   }
 
   @Override
