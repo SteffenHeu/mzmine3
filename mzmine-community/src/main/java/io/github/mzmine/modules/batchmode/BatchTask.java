@@ -31,6 +31,7 @@ import static java.util.Objects.requireNonNullElse;
 import io.github.mzmine.datamodel.MZmineProject;
 import io.github.mzmine.datamodel.RawDataFile;
 import io.github.mzmine.datamodel.features.FeatureList;
+import io.github.mzmine.datamodel.features.FeatureList.FeatureListAppliedMethod;
 import io.github.mzmine.gui.DesktopService;
 import io.github.mzmine.gui.preferences.MZminePreferences;
 import io.github.mzmine.javafx.concurrent.threading.FxThread;
@@ -615,30 +616,17 @@ public class BatchTask extends AbstractTask {
       return;
     }
 
-    // If current step didn't produce any tasks, continue with next step
     if (currentStepTasks.isEmpty()) {
-      // this might be the case for AllSpectralDataImportModule if all files are already loaded
-      // special option to skip already imported files in the AllSpectralDataImportParameters
-      // add skipped files
-      setLastFilesIfAllDataImportStep(batchStepParameters);
-      if (getStatus() == TaskStatus.ERROR) {
+      if (boundProject == null) {
+        setLastFilesIfAllDataImportStep(batchStepParameters);
         return;
       }
-      return;
-    }
-
-    // submit as ThreadPoolTask
-    final TaskStatus status;
-    // create ThreadPool
-    if (currentStepTasks.size() > 1) {
-      status = runInTaskPool(method, currentStepTasks);
     } else {
-      // Submit the tasks to the task controller for processing
-      status = runTasksIndividually(currentStepTasks);
-    }
-
-    if (status != TaskStatus.FINISHED) {
-      return;
+      final TaskStatus status = currentStepTasks.size() > 1
+          ? runInTaskPool(method, currentStepTasks) : runTasksIndividually(currentStepTasks);
+      if (status != TaskStatus.FINISHED) {
+        return;
+      }
     }
 
     createdDataFiles = new ArrayList<>(getProject().getCurrentRawDataFiles());
@@ -646,6 +634,13 @@ public class BatchTask extends AbstractTask {
     createdDataFiles.removeAll(beforeDataFiles);
     createdFeatureLists.removeAll(beforeFeatureLists);
     createdFeatureLists.removeIf(FeatureList::isExcludedFromBatchLastSelection);
+    if (boundProject != null) {
+      // decision: timing alone cannot attribute a new table or file to this reviewed step.
+      createdFeatureLists.removeIf(table -> !hasStepProvenance(
+          table.getAppliedMethods(), method, moduleCallDate));
+      createdDataFiles.removeIf(file -> !hasStepProvenance(
+          file.getAppliedMethods(), method, moduleCallDate));
+    }
 
     // special option to skip already imported files in the AllSpectralDataImportParameters
     // add skipped files
@@ -662,6 +657,19 @@ public class BatchTask extends AbstractTask {
     if (!createdFeatureLists.isEmpty()) {
       previousCreatedFeatureLists = createdFeatureLists;
     }
+  }
+
+  /**
+   * @param appliedMethods native records on a candidate output
+   * @param module module invoked for this batch step
+   * @param callTime invocation date passed to the native module
+   * @return whether the candidate records this step as having processed it
+   */
+  private static boolean hasStepProvenance(final @NotNull List<FeatureListAppliedMethod> appliedMethods,
+      final @NotNull MZmineProcessingModule module, final @NotNull Instant callTime) {
+    return new ArrayList<>(appliedMethods).stream().anyMatch(applied ->
+        callTime.equals(applied.getModuleCallDate()) && applied.getModule() != null
+            && applied.getModule().getClass() == module.getClass());
   }
 
   /**
