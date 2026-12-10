@@ -43,7 +43,6 @@ import io.github.mzmine.util.ParsingUtils;
 import io.github.mzmine.util.RangeUtils;
 import java.util.List;
 import java.util.Optional;
-import javax.validation.constraints.NotNull;
 import javax.xml.stream.XMLStreamException;
 import javax.xml.stream.XMLStreamReader;
 import javax.xml.stream.XMLStreamWriter;
