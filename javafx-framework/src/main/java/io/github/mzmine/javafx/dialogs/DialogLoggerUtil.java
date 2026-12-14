@@ -307,6 +307,11 @@ public class DialogLoggerUtil {
    */
   public static Optional<ButtonType> showDialog(AlertType type, final @Nullable Window owner,
       String title, String message, boolean blockingModal, @Nullable ButtonType... buttons) {
+    // A warning may ask for a decision (e.g. YES/NO) or merely report a result.
+    if (DelegatedExecution.current() != null && (!blockingModal || isNotice(type, buttons))) {
+      logger.info(title + ": " + message);
+      return Optional.empty();
+    }
     if (blockingModal && deferConfirmation()) return Optional.empty();
     if (DesktopService.isHeadLess()) {
       logger.info(title + ": " + message);
@@ -331,6 +336,19 @@ public class DialogLoggerUtil {
       });
       return Optional.empty();
     }
+  }
+
+  /**
+   * @param type alert type supplying the default buttons
+   * @param buttons optional replacement buttons
+   * @return whether the alert only offers acknowledgment
+   */
+  private static boolean isNotice(final @NotNull AlertType type,
+      final @Nullable ButtonType... buttons) {
+    if (buttons != null && buttons.length > 0) {
+      return buttons.length == 1 && buttons[0] == ButtonType.OK;
+    }
+    return type == AlertType.INFORMATION || type == AlertType.WARNING || type == AlertType.ERROR;
   }
 
   /**
