@@ -5,6 +5,7 @@ import io.github.mzmine.datamodel.features.ModularFeatureListRow;
 import io.github.mzmine.gui.DefaultHeadlessDesktop;
 import io.github.mzmine.gui.HeadLessDesktop;
 import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
+import io.github.mzmine.main.ConfigService;
 import io.github.mzmine.modules.tools.siriusapi.MzmineToSirius;
 import io.github.mzmine.modules.tools.siriusapi.Sirius;
 import io.github.mzmine.parameters.parametertypes.selectors.FeatureListsSelection;
@@ -23,6 +24,31 @@ import org.junit.jupiter.api.Test;
 import org.mockito.Mockito;
 
 class SiriusApiFingerIdTaskTest {
+
+  @Test
+  void shortcutsDoNotReuseTheLastRunsFeatureLimit() {
+    final var configuration = ConfigService.getConfiguration();
+    final var module = SiriusApiFingerIdModule.class;
+    final var previous = configuration.getModuleParameters(module);
+    final var cached = previous.cloneParameterSet();
+    final var limit = SiriusApiFingerIdParameters.maximumFeatureCount;
+    cached.setParameter(limit, true, 100);
+    final var table = new ModularFeatureList("Shortcut", null);
+    final var row = new ModularFeatureListRow(table, 1);
+    table.addRow(row);
+    try {
+      configuration.setModuleParameters(module, cached);
+      final var rows = SiriusApiFingerIdParameters.of(List.of(row));
+      final var all = SiriusApiFingerIdParameters.of(table);
+      Assertions.assertTrue(rows.getOptionalValue(limit).isEmpty());
+      Assertions.assertTrue(all.getOptionalValue(limit).isEmpty());
+      Assertions.assertTrue(rows.getOptionalValue(SiriusApiFingerIdParameters.rowIds).isPresent());
+      Assertions.assertTrue(all.getOptionalValue(SiriusApiFingerIdParameters.rowIds).isEmpty());
+      Assertions.assertEquals(100, cached.getOptionalValue(limit).orElseThrow());
+    } finally {
+      configuration.setModuleParameters(module, previous);
+    }
+  }
 
   @Test
   void exportsOnlyTheRowsUsedForTheFeatureCountDecision() {

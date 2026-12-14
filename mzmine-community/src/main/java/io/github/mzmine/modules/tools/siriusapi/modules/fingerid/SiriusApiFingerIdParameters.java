@@ -75,26 +75,28 @@ public class SiriusApiFingerIdParameters extends SimpleParameterSet {
     }
   }
 
-  public static SiriusApiFingerIdParameters of(List<? extends FeatureListRow> rows) {
-    final String ids = FeatureUtils.rowsToIdString(rows);
-
-    final ModularFeatureList featureList = (ModularFeatureList) rows.stream()
-        .map(r -> r.getFeatureList()).findFirst().get();
-
-    final ParameterSet parameters = ConfigService.getConfiguration()
-        .getModuleParameters(SiriusApiFingerIdModule.class).cloneParameterSet();
-
-    parameters.setParameter(flist, new FeatureListsSelection(featureList));
-    parameters.setParameter(rowIds, true, ids);
-    return (SiriusApiFingerIdParameters) parameters;
+  /**
+   * @param rows selected rows of one feature list
+   * @return settings for a new shortcut invocation
+   */
+  public static @NotNull SiriusApiFingerIdParameters of(
+      final @NotNull List<? extends FeatureListRow> rows) {
+    final var parameters = of((ModularFeatureList) rows.getFirst().getFeatureList());
+    parameters.setParameter(rowIds, true, FeatureUtils.rowsToIdString(rows));
+    return parameters;
   }
 
-  public static SiriusApiFingerIdParameters of(ModularFeatureList flist) {
+  /**
+   * @param flist feature list selected for computation
+   * @return settings for a new shortcut invocation without a previously approved feature limit
+   */
+  public static @NotNull SiriusApiFingerIdParameters of(final @NotNull ModularFeatureList flist) {
     final ParameterSet parameters = ConfigService.getConfiguration()
         .getModuleParameters(SiriusApiFingerIdModule.class).cloneParameterSet();
 
     parameters.setParameter(SiriusApiFingerIdParameters.flist, new FeatureListsSelection(flist));
     parameters.setParameter(rowIds, false, "");
+    parameters.setParameter(maximumFeatureCount, false);
     return (SiriusApiFingerIdParameters) parameters;
   }
 }
