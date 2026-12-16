@@ -31,9 +31,7 @@ import static java.util.Objects.requireNonNullElse;
 import io.github.mzmine.datamodel.MZmineProject;
 import io.github.mzmine.datamodel.RawDataFile;
 import io.github.mzmine.datamodel.features.FeatureList;
-import io.github.mzmine.gui.DesktopService;
 import io.github.mzmine.gui.preferences.MZminePreferences;
-import io.github.mzmine.javafx.concurrent.threading.FxThread;
 import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
 import io.github.mzmine.main.MZmineCore;
 import io.github.mzmine.modules.MZmineProcessingModule;
@@ -226,12 +224,10 @@ public class BatchTask extends AbstractTask {
       error(e.getMessage(), e instanceof Exception ? (Exception) e : null);
       // in case of an exception
       // regular errors are already handled in the runBatchQueue methods
-      if (getErrorMessage() != null && !getErrorMessage().isBlank()) {
-        if (DesktopService.isGUI()) {
-          FxThread.runLater(
-              () -> DialogLoggerUtil.showErrorDialog("EXCEPTION Batch had errors and stopped",
-                  getErrorMessage()));
-        }
+      final String message = getErrorMessage();
+      if (message != null && !message.isBlank()) {
+        DialogLoggerUtil.showDialog(AlertType.ERROR, "EXCEPTION Batch had errors and stopped",
+            message, false);
       }
       // still report the steps that did finish before the exception
       finishBatchMeasurements(batchStart, false);

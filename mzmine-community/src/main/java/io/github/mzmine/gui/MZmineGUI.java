@@ -911,6 +911,7 @@ public class MZmineGUI implements MZmineDesktop, JavaFxDesktop {
 
   public ButtonType createAlertWithOptOut(String title, String headerText, String message,
       String optOutMessage, Consumer<Boolean> optOutAction) {
+    if (DialogLoggerUtil.deferConfirmation()) return ButtonType.NO;
     // Credits: https://stackoverflow.com/questions/36949595/how-do-i-create-a-javafx-alert-with-a-check-box-for-do-not-ask-again
     FutureTask<ButtonType> task = new FutureTask<>(() -> {
       Alert alert = new Alert(AlertType.WARNING);
