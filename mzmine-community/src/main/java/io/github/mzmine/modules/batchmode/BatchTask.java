@@ -32,9 +32,7 @@ import io.github.mzmine.datamodel.MZmineProject;
 import io.github.mzmine.datamodel.RawDataFile;
 import io.github.mzmine.datamodel.features.FeatureList;
 import io.github.mzmine.datamodel.features.FeatureList.FeatureListAppliedMethod;
-import io.github.mzmine.gui.DesktopService;
 import io.github.mzmine.gui.preferences.MZminePreferences;
-import io.github.mzmine.javafx.concurrent.threading.FxThread;
 import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
 import io.github.mzmine.main.MZmineCore;
 import io.github.mzmine.modules.MZmineProcessingModule;
@@ -232,11 +230,10 @@ public class BatchTask extends AbstractTask {
       error(e.getMessage(), e instanceof Exception ? (Exception) e : null);
       // in case of an exception
       // regular errors are already handled in the runBatchQueue methods
-      if (DelegatedExecution.current() == null && DesktopService.isGUI()
-          && getErrorMessage() != null && !getErrorMessage().isBlank()) {
-        FxThread.runLater(
-            () -> DialogLoggerUtil.showErrorDialog("EXCEPTION Batch had errors and stopped",
-                getErrorMessage()));
+      final String message = getErrorMessage();
+      if (message != null && !message.isBlank()) {
+        DialogLoggerUtil.showDialog(AlertType.ERROR, "EXCEPTION Batch had errors and stopped",
+            message, false);
       }
       // still report the steps that did finish before the exception
       finishBatchMeasurements(batchStart, false);
@@ -378,11 +375,9 @@ public class BatchTask extends AbstractTask {
       // If we are canceled or ran into error, stop here
       if (getStatus() == TaskStatus.ERROR) {
         errorDataset++;
-        if (DelegatedExecution.current() == null) {
-          DialogLoggerUtil.showDialog(AlertType.ERROR, "Batch processing error",
-              "An error occurred while processing batch step %d.\n%s".formatted(stepNumber + 1,
-                  getErrorMessage()), false);
-        }
+        DialogLoggerUtil.showDialog(AlertType.ERROR, "Batch processing error",
+            "An error occurred while processing batch step %d.\n%s".formatted(stepNumber + 1,
+                getErrorMessage()), false);
         if (skipOnError && datasets - currentDataset > 0) {
           // skip to next dataset
           logger.info("Error in dataset: " + datasetName + " total error datasets:" + errorDataset);

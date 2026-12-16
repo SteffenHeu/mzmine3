@@ -53,6 +53,8 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.List;
 import java.util.concurrent.CompletableFuture;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -168,7 +170,7 @@ class BatchInputSelectionTest {
   }
 
   @Test
-  void delegatedBatchErrorAndValidationDoNotQueueDesktopAlerts() {
+  void delegatedBatchReportsFailuresWithoutQueuingDesktopAlerts() {
     final var refuses = Mockito.mock(MZmineProcessingModule.class);
     Mockito.when(refuses.runModule(Mockito.any(), Mockito.any(), Mockito.any(), Mockito.any()))
         .thenReturn(ExitCode.ERROR);
@@ -181,8 +183,10 @@ class BatchInputSelectionTest {
 
     final var refused = createBatch(false, refuses);
     final var stopped = createBatch(false, needsDecision);
+    final var logger = Logger.getLogger(DialogLoggerUtil.class.getName());
+    final var messages = Mockito.mock(Handler.class);
+    logger.addHandler(messages);
     try (final var desktop = Mockito.mockStatic(DesktopService.class);
-        final var alerts = Mockito.mockStatic(DialogLoggerUtil.class);
         final var fx = Mockito.mockStatic(FxThread.class)) {
       desktop.when(DesktopService::isGUI).thenReturn(true);
       final var execution = new DelegatedExecution();
@@ -194,8 +198,13 @@ class BatchInputSelectionTest {
       Assertions.assertEquals(TaskStatus.ERROR, refused.getStatus());
       Assertions.assertEquals(TaskStatus.ERROR, stopped.getStatus());
       Assertions.assertEquals("Confirm this test operation", execution.stopReason());
-      alerts.verifyNoInteractions();
+      Mockito.verify(messages).publish(Mockito.argThat(record ->
+          record.getMessage().contains("Batch processing error")));
+      Mockito.verify(messages).publish(Mockito.argThat(record ->
+          record.getMessage().contains("Confirm this test operation")));
       fx.verifyNoInteractions();
+    } finally {
+      logger.removeHandler(messages);
     }
   }
 
