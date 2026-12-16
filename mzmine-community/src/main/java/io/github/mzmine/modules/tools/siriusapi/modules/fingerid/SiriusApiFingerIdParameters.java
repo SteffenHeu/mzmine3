@@ -28,10 +28,10 @@ package io.github.mzmine.modules.tools.siriusapi.modules.fingerid;
 import io.github.mzmine.datamodel.features.FeatureListRow;
 import io.github.mzmine.datamodel.features.ModularFeatureList;
 import io.github.mzmine.main.ConfigService;
+import io.github.mzmine.parameters.Parameter;
 import io.github.mzmine.parameters.ParameterSet;
 import io.github.mzmine.parameters.impl.SimpleParameterSet;
-import io.github.mzmine.parameters.parametertypes.HiddenParameter;
-import io.github.mzmine.parameters.parametertypes.OptOutParameter;
+import io.github.mzmine.parameters.parametertypes.IntegerParameter;
 import io.github.mzmine.parameters.parametertypes.OptionalParameter;
 import io.github.mzmine.parameters.parametertypes.StringParameter;
 import io.github.mzmine.parameters.parametertypes.selectors.FeatureListsParameter;
@@ -39,6 +39,7 @@ import io.github.mzmine.parameters.parametertypes.selectors.FeatureListsSelectio
 import io.github.mzmine.util.FeatureUtils;
 import java.util.List;
 import java.util.Map;
+import org.jetbrains.annotations.NotNull;
 
 public class SiriusApiFingerIdParameters extends SimpleParameterSet {
 
@@ -50,30 +51,52 @@ public class SiriusApiFingerIdParameters extends SimpleParameterSet {
           Specify row IDs as ranges or lists: 1,5-8,10
           """), false);
 
+  public static final OptionalParameter<IntegerParameter> maximumFeatureCount = new OptionalParameter<>(
+      new IntegerParameter("Maximum feature count",
+          "Maximum number of selected features authorized for SIRIUS computation in this run.",
+          SiriusApiFingerIdTask.FEATURE_COUNT_THRESHOLD, 1, Integer.MAX_VALUE), false);
+
   public SiriusApiFingerIdParameters() {
-    super(flist, rowIds);
+    super(flist, rowIds, maximumFeatureCount);
   }
 
-  public static SiriusApiFingerIdParameters of(List<? extends FeatureListRow> rows) {
-    final String ids = FeatureUtils.rowsToIdString(rows);
-
-    final ModularFeatureList featureList = (ModularFeatureList) rows.stream()
-        .map(r -> r.getFeatureList()).findFirst().get();
-
-    final ParameterSet parameters = ConfigService.getConfiguration()
-        .getModuleParameters(SiriusApiFingerIdModule.class).cloneParameterSet();
-
-    parameters.setParameter(flist, new FeatureListsSelection(featureList));
-    parameters.setParameter(rowIds, true, ids);
-    return (SiriusApiFingerIdParameters) parameters;
+  /**
+   * Restores the original warning behavior for saved methods without a feature limit.
+   *
+   * @param loadedParameters parameters present in the saved method
+   * @param version saved parameter version
+   */
+  @Override
+  public void handleLoadedParameters(final @NotNull Map<String, Parameter<?>> loadedParameters,
+      final int version) {
+    super.handleLoadedParameters(loadedParameters, version);
+    if (!loadedParameters.containsKey(maximumFeatureCount.getName())) {
+      setParameter(maximumFeatureCount, false);
+    }
   }
 
-  public static SiriusApiFingerIdParameters of(ModularFeatureList flist) {
+  /**
+   * @param rows selected rows of one feature list
+   * @return settings for a new shortcut invocation
+   */
+  public static @NotNull SiriusApiFingerIdParameters of(
+      final @NotNull List<? extends FeatureListRow> rows) {
+    final var parameters = of((ModularFeatureList) rows.getFirst().getFeatureList());
+    parameters.setParameter(rowIds, true, FeatureUtils.rowsToIdString(rows));
+    return parameters;
+  }
+
+  /**
+   * @param flist feature list selected for computation
+   * @return settings for a new shortcut invocation without a previously approved feature limit
+   */
+  public static @NotNull SiriusApiFingerIdParameters of(final @NotNull ModularFeatureList flist) {
     final ParameterSet parameters = ConfigService.getConfiguration()
         .getModuleParameters(SiriusApiFingerIdModule.class).cloneParameterSet();
 
     parameters.setParameter(SiriusApiFingerIdParameters.flist, new FeatureListsSelection(flist));
     parameters.setParameter(rowIds, false, "");
+    parameters.setParameter(maximumFeatureCount, false);
     return (SiriusApiFingerIdParameters) parameters;
   }
 }
