@@ -31,4 +31,12 @@ class DialogLoggerUtilTest {
         confirmation.call(() -> DialogLoggerUtil.showDialog(AlertType.CONFIRMATION, "Continue?",
             "Proceed?")));
   }
+
+  @Test
+  void delegatedConfirmationsStopWithoutExposingNativeDialogContent() {
+    final var execution = new DelegatedExecution();
+    Assertions.assertThrows(DelegatedExecution.DecisionRequiredException.class, () ->
+        execution.call(() -> DialogLoggerUtil.showDialogYesNo("Confirm", "private dialog text")));
+    Assertions.assertFalse(execution.stopReason().contains("private dialog text"));
+  }
 }
