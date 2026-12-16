@@ -31,7 +31,6 @@ import static java.util.Objects.requireNonNullElse;
 import io.github.mzmine.datamodel.MZmineProject;
 import io.github.mzmine.datamodel.RawDataFile;
 import io.github.mzmine.datamodel.features.FeatureList;
-import io.github.mzmine.datamodel.features.FeatureList.FeatureListAppliedMethod;
 import io.github.mzmine.gui.preferences.MZminePreferences;
 import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
 import io.github.mzmine.main.MZmineCore;
@@ -51,7 +50,6 @@ import io.github.mzmine.parameters.parametertypes.selectors.RawDataFilesParamete
 import io.github.mzmine.parameters.parametertypes.selectors.RawDataFilesSelection;
 import io.github.mzmine.project.ProjectService;
 import io.github.mzmine.taskcontrol.AbstractTask;
-import io.github.mzmine.taskcontrol.DelegatedExecution;
 import io.github.mzmine.taskcontrol.Task;
 import io.github.mzmine.taskcontrol.TaskController;
 import io.github.mzmine.taskcontrol.TaskPriority;
@@ -95,7 +93,6 @@ public class BatchTask extends AbstractTask {
    */
   public static final String WHOLE_BATCH_NAME = "WHOLE BATCH";
   private final BatchQueue queue;
-  private final @Nullable MZmineProject boundProject;
   private final AtomicReference<@Nullable ThreadPoolTask> activeThreadPoolTask =
       new AtomicReference<>();
   private final AtomicReference<@Nullable WrappedTask[]> activeWrappedTasks = new AtomicReference<>();
@@ -142,9 +139,6 @@ public class BatchTask extends AbstractTask {
 
     setName("Batch task");
     this.queue = parameters.getParameter(BatchModeParameters.batchQueue).getValue();
-    boundProject = DelegatedExecution.current() != null
-        || parameters instanceof BatchModeParameters batch && batch.isProjectBoundExecution()
-        ? project : null;
 
     // advanced parameters
     useAdvanced = false;
@@ -284,9 +278,6 @@ public class BatchTask extends AbstractTask {
     String datasetName = "";
     // Process individual batch steps
     for (int i = 0; i < totalSteps; i++) {
-      if (!checkBoundProject()) {
-        return;
-      }
       // at the end of one dataset, clear the project and start over again
       if (useAdvanced && currentStep() == 0 && subDirectories != null) {
         // clear the old project
@@ -593,9 +584,6 @@ public class BatchTask extends AbstractTask {
     final Instant moduleCallDate = Instant.now();
     logger.finest(() -> "Module " + method.getName() + " called at " + moduleCallDate.toString()
         + " with parameters " + batchStepParameters.cloneParameterSet(true).toString());
-    if (!checkBoundProject()) {
-      return;
-    }
     final ExitCode exitCode = method.runModule(getProject(), batchStepParameters, currentStepTasks,
         moduleCallDate);
     logger.finest(
@@ -607,21 +595,30 @@ public class BatchTask extends AbstractTask {
       return;
     }
 
-    if (!checkBoundProject()) {
+    // If current step didn't produce any tasks, continue with next step
+    if (currentStepTasks.isEmpty()) {
+      // this might be the case for AllSpectralDataImportModule if all files are already loaded
+      // special option to skip already imported files in the AllSpectralDataImportParameters
+      // add skipped files
+      setLastFilesIfAllDataImportStep(batchStepParameters);
+      if (getStatus() == TaskStatus.ERROR) {
+        return;
+      }
       return;
     }
 
-    if (currentStepTasks.isEmpty()) {
-      if (boundProject == null) {
-        setLastFilesIfAllDataImportStep(batchStepParameters);
-        return;
-      }
+    // submit as ThreadPoolTask
+    final TaskStatus status;
+    // create ThreadPool
+    if (currentStepTasks.size() > 1) {
+      status = runInTaskPool(method, currentStepTasks);
     } else {
-      final TaskStatus status = currentStepTasks.size() > 1
-          ? runInTaskPool(method, currentStepTasks) : runTasksIndividually(currentStepTasks);
-      if (status != TaskStatus.FINISHED) {
-        return;
-      }
+      // Submit the tasks to the task controller for processing
+      status = runTasksIndividually(currentStepTasks);
+    }
+
+    if (status != TaskStatus.FINISHED) {
+      return;
     }
 
     createdDataFiles = new ArrayList<>(getProject().getCurrentRawDataFiles());
@@ -629,13 +626,6 @@ public class BatchTask extends AbstractTask {
     createdDataFiles.removeAll(beforeDataFiles);
     createdFeatureLists.removeAll(beforeFeatureLists);
     createdFeatureLists.removeIf(FeatureList::isExcludedFromBatchLastSelection);
-    if (boundProject != null) {
-      // decision: timing alone cannot attribute a new table or file to this reviewed step.
-      createdFeatureLists.removeIf(table -> !hasStepProvenance(
-          table.getAppliedMethods(), method, moduleCallDate));
-      createdDataFiles.removeIf(file -> !hasStepProvenance(
-          file.getAppliedMethods(), method, moduleCallDate));
-    }
 
     // special option to skip already imported files in the AllSpectralDataImportParameters
     // add skipped files
@@ -652,24 +642,6 @@ public class BatchTask extends AbstractTask {
     if (!createdFeatureLists.isEmpty()) {
       previousCreatedFeatureLists = createdFeatureLists;
     }
-  }
-
-  /**
-   * @param appliedMethods native records on a candidate output
-   * @param module module invoked for this batch step
-   * @param callTime invocation date passed to the native module
-   * @return whether the candidate records this step as having processed it
-   */
-  private static boolean hasStepProvenance(final @NotNull List<FeatureListAppliedMethod> appliedMethods,
-      final @NotNull MZmineProcessingModule module, final @NotNull Instant callTime) {
-    final var history = new ArrayList<>(appliedMethods);
-    if (history.isEmpty()) {
-      return false;
-    }
-    // A derived table can inherit the producing step's history from its inputs.
-    final var last = history.getLast();
-    return callTime.equals(last.getModuleCallDate()) && last.getModule() != null
-        && last.getModule().getClass() == module.getClass();
   }
 
   /**
@@ -854,18 +826,8 @@ public class BatchTask extends AbstractTask {
     }
   }
 
-  /** @return whether this run can continue in the reviewed project */
-  private boolean checkBoundProject() {
-    if (boundProject != null && ProjectService.getProject() != boundProject) {
-      cancel();
-      return false;
-    }
-    return true;
-  }
-
-  /** @return the reviewed project, or the active project for ordinary desktop batches */
-  private @NotNull MZmineProject getProject() {
-    return boundProject == null ? ProjectService.getProject() : boundProject;
+  private MZmineProject getProject() {
+    return ProjectService.getProject();
   }
 
   /**
