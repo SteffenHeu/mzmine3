@@ -5,11 +5,26 @@ import java.util.function.Supplier;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
 
-/** Tracks the first user decision that stopped a delegated job. */
+/** Keeps public feedback and decisions local to one delegated job. */
 public final class DelegatedExecution {
 
   private static final ScopedValue<DelegatedExecution> CURRENT = ScopedValue.newInstance();
   private final AtomicReference<String> stopReason = new AtomicReference<>();
+  private final AtomicReference<String> warning = new AtomicReference<>();
+
+  /**
+   * Reports a non-blocking warning without requesting a user decision.
+   *
+   * @param summary public summary without private names, paths or dialog contents
+   */
+  public void reportWarning(final @NotNull String summary) {
+    warning.compareAndSet(null, summary);
+  }
+
+  /** @return the first public warning from this job, if any */
+  public @Nullable String warning() {
+    return warning.get();
+  }
 
   /**
    * @param action job submission or task execution to run with this decision context
