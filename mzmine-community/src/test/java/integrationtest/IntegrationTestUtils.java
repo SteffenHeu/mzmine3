@@ -61,9 +61,12 @@ import io.github.mzmine.project.impl.MZmineProjectImpl;
 import io.github.mzmine.taskcontrol.TaskStatus;
 import io.github.mzmine.util.XMLUtils;
 import io.github.mzmine.util.files.FileAndPathUtil;
+import io.github.mzmine.util.io.SemverVersionReader;
 import java.io.File;
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.net.URL;
+import java.nio.file.Files;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -106,8 +109,8 @@ public class IntegrationTestUtils {
    */
   public static List<CheckResult> runBatchCompareToCsv(String batchFile, String baseCsvFile,
       File tempDir, @Nullable String @Nullable [] overrideDataFiles,
-      @Nullable String @Nullable [] overrideSpectralLibraries,
-      @Nullable File overrideMetadataFile) {
+      @Nullable String @Nullable [] overrideSpectralLibraries, @Nullable File overrideMetadataFile,
+      boolean checkImportedFilesAndLibraries) {
 
     final URL batch = IntegrationTestUtils.class.getClassLoader().getResource(batchFile);
     final URL expectedResultsUrl = IntegrationTestUtils.class.getClassLoader()
@@ -137,30 +140,33 @@ public class IntegrationTestUtils {
     }
 
     return runBatchCompareToCsv(urlToFile(batch), urlToFile(expectedResultsUrl), tempDir, files,
-        libraries, overrideMetadataFile);
+        libraries, overrideMetadataFile, checkImportedFilesAndLibraries);
   }
 
   /**
    * Executes a batch comparison process using the provided batch file.
    *
-   * @param batchFile                 the batch file to be executed
-   * @param baseCsvFile               the base CSV file for comparison
-   * @param tempDir                   the temporary directory for intermediate files during
-   *                                  execution
-   * @param overrideDataFiles         optional array of files for data files (null or empty means no
-   *                                  overrides)
-   * @param overrideSpectralLibraries optional array of spectral library files that override batch
-   *                                  defaults (null or empty means no overrides)
+   * @param batchFile                      the batch file to be executed
+   * @param baseCsvFile                    the base CSV file for comparison
+   * @param tempDir                        the temporary directory for intermediate files during
+   *                                       execution
+   * @param overrideDataFiles              optional array of files for data files (null or empty
+   *                                       means no overrides)
+   * @param overrideSpectralLibraries      optional array of spectral library files that override
+   *                                       batch defaults (null or empty means no overrides)
+   * @param checkImportedFilesAndLibraries checks if the number of imported files matches the number
+   *                                       of the file overrides
    * @return a list of CheckResult objects containing the comparison results; the list is empty if
    * all comparisons are successful
    */
   public static List<CheckResult> runBatchCompareToCsv(File batchFile, File baseCsvFile,
       File tempDir, @Nullable File @Nullable [] overrideDataFiles,
-      @Nullable File @Nullable [] overrideSpectralLibraries, @Nullable File overrideMetadataFile) {
+      @Nullable File @Nullable [] overrideSpectralLibraries, @Nullable File overrideMetadataFile,
+      boolean checkImportedFilesAndLibraries) {
 
     final String batchFileName = batchFile.getName();
     final File csvExportFile = runBatchGetExportedCsv(batchFile, tempDir, overrideDataFiles,
-        overrideSpectralLibraries, overrideMetadataFile);
+        overrideSpectralLibraries, overrideMetadataFile, checkImportedFilesAndLibraries);
 
     return getCsvComparisonResults(baseCsvFile, csvExportFile, batchFileName);
   }
@@ -171,7 +177,8 @@ public class IntegrationTestUtils {
     final URL resource = IntegrationTestUtils.class.getClassLoader()
         .getResource(expectedResultsFullPath);
     return runBatchCompareToCsv(test.batchFile(), urlToFile(resource), test.tempDir(),
-        test.rawFiles(), test.specLibs(), test.metadataFile());
+        test.rawFiles(), test.specLibs(), test.metadataFile(),
+        test.checkImportedFilesAndLibraries());
   }
 
   /**
@@ -180,8 +187,8 @@ public class IntegrationTestUtils {
    */
   public static @NotNull File runBatchGetExportedCsv(@NotNull String batchFile,
       @NotNull File tempDir, @Nullable String @Nullable [] overrideDataFiles,
-      @Nullable String @Nullable [] overrideSpectralLibraries,
-      @Nullable File overrideMetadataFile) {
+      @Nullable String @Nullable [] overrideSpectralLibraries, @Nullable File overrideMetadataFile,
+      boolean checkImportedFilesAndLibraries) {
 
     final URL batch = IntegrationTestUtils.class.getClassLoader().getResource(batchFile);
     final @Nullable File @Nullable [] files =
@@ -207,13 +214,14 @@ public class IntegrationTestUtils {
       throw new RuntimeException("Not all libraries were found");
     }
 
-    return runBatchGetExportedCsv(urlToFile(batch), tempDir, files, libraries,
-        overrideMetadataFile);
+    return runBatchGetExportedCsv(urlToFile(batch), tempDir, files, libraries, overrideMetadataFile,
+        checkImportedFilesAndLibraries);
   }
 
-  public static File runBatchGetExportedCsv(@NotNull final IntegrationTest test) {
+  public static File runBatchGetExportedCsv(@NotNull final IntegrationTest test,
+      boolean checkImportedFilesAndLibraries) {
     return runBatchGetExportedCsv(test.batchFile(), test.tempDir(), test.rawFiles(),
-        test.specLibs(), test.metadataFile());
+        test.specLibs(), test.metadataFile(), checkImportedFilesAndLibraries);
   }
 
   /**
@@ -222,7 +230,7 @@ public class IntegrationTestUtils {
    */
   public static @NotNull File runBatchGetExportedCsv(File batchFile, File tempDir,
       @Nullable File @Nullable [] overrideDataFiles, File[] overrideSpectralLibraries,
-      @Nullable File overrideMetadataFile) {
+      @Nullable File overrideMetadataFile, boolean checkImportedFilesAndLibraries) {
 
     final MZmineProject project = new MZmineProjectImpl();
     ProjectService.getProjectManager().setCurrentProject(project);
@@ -239,14 +247,39 @@ public class IntegrationTestUtils {
     final BatchTask batchTask = BatchModeModule.runBatchQueue(queue, project, overrideDataFiles,
         overrideMetadataFile, overrideSpectralLibraries, null, Instant.now(), null, null);
 
-    checkImportedFilesAndLibraries(overrideDataFiles, overrideSpectralLibraries, batchFileName,
-        project);
+    if (checkImportedFilesAndLibraries) {
+      checkImportedFilesAndLibraries(overrideDataFiles, overrideSpectralLibraries, batchFileName,
+          project);
+    }
 
     if (batchTask == null || batchTask.getStatus() != TaskStatus.FINISHED) {
       throw new RuntimeException(
           "Batch task for batch file %s did not finish".formatted(batchFileName));
     }
+    if (batchFile.getParentFile().getName().equals("workshop_dataset")) {
+      normalizeWorkshopVersions(batchFile.getParentFile(), csvExportFile);
+    }
     return csvExportFile;
+  }
+
+  /**
+   * Replace only the exact expected versions so missing or incorrect versions still fail comparison.
+   *
+   * @param directory workshop batch and input files
+   * @param export temporary CSV used for comparison and fixture regeneration
+   */
+  private static void normalizeWorkshopVersions(@NotNull final File directory,
+      @NotNull final File export) {
+    final File database = new File(directory, "fake_is_norm.csv");
+    final Instant modified = Instant.ofEpochMilli(database.lastModified());
+    try {
+      final String csv = Files.readString(export.toPath())
+          .replace("fake_is_norm.csv (" + modified + ")", "fake_is_norm.csv (${modified})")
+          .replace("mzmine (" + SemverVersionReader.getMZmineVersion() + ")", "mzmine (${version})");
+      Files.writeString(export.toPath(), csv);
+    } catch (IOException e) {
+      throw new UncheckedIOException(e);
+    }
   }
 
   /// search for input files next to the batch file, like normalization files
@@ -280,7 +313,8 @@ public class IntegrationTestUtils {
   }
 
   private static File findExistingFileInPath(File file, File directory) {
-    if (file.exists()) {
+    // Use the workshop fixture's timestamp even if the original absolute path exists locally.
+    if (file.exists() && !file.getName().equals("fake_is_norm.csv")) {
       return file;
     }
     final String name = FileAndPathUtil.getFileNameFromPath(file);

@@ -123,8 +123,8 @@ public class IntegrationTests {
     final File csvExportFile = IntegrationTestUtils.loadProjectExportFeatureList(tempDir,
         "rawdatafiles/integration_tests/workshop_dataset/project.mzmine");
 
-    // database name of spectral library matches is not loaded because it is from the library
-    Assertions.assertEquals(7,
+    // The old project lacks seven library names and six CSV database timestamps.
+    Assertions.assertEquals(13,
         IntegrationTestUtils.getCsvComparisonResults(expectedResultsFromProcessing, csvExportFile,
             "project_load_lcms").size());
     // saving and loading the project should be identical
@@ -179,8 +179,8 @@ public class IntegrationTests {
         "mse_project.mzmine").size());
 
     Assertions.assertEquals(2, IntegrationTestUtils.getCsvComparisonResults(
-        "rawdatafiles/integration_tests/mse/expected_results.csv",
-        exportedFlist, "mse_project.mzmine").size());
+        "rawdatafiles/integration_tests/mse/expected_results.csv", exportedFlist,
+        "mse_project.mzmine").size());
   }
 
   @Test
@@ -249,6 +249,18 @@ public class IntegrationTests {
         IntegrationTest.builder("rawdatafiles/integration_tests/thermo_import", "trp_batch.mzbatch")
             .tempDir(tempDir).build().runBatchGetCheckResults(
                 "rawdatafiles/integration_tests/thermo_import/test_msconvert.csv").size());
+  }
+
+  @Test
+  void testProjectLoadInBatch(@TempDir File tempDir) {
+    Assertions.assertEquals(0,
+        IntegrationTest.builder("rawdatafiles/integration_tests/workshop_dataset",
+                "workshop_dataset_integration_test_project_keep_processing.mzbatch").tempDir(tempDir)
+            .rawFiles("171103_PMA_TK_QC_05-4to5min.mzML")
+            .specLibsFullPath("spectral_libraries/integration_tests/massbank_nist_for_tests.msp")
+            .checkImportedFilesAndLibraries(false).build().runBatchGetCheckResults(
+                "rawdatafiles/integration_tests/workshop_dataset/expected_results_project_merging.csv")
+            .size());
   }
 
   /**

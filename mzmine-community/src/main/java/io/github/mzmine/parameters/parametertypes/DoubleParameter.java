@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2004-2024 The mzmine Development Team
+ * Copyright (c) 2004-2026 The mzmine Development Team
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -95,9 +95,9 @@ public class DoubleParameter implements UserParameter<Double, DoubleComponent> {
   }
 
   @Override
-  public void setValueFromComponent(final DoubleComponent component) {
+  public void setValueFromComponent(final @NotNull DoubleComponent component) {
     try {
-      value = format.parse(component.getText()).doubleValue();
+      value = component.getValue();
     } catch (Exception e) {
       value = null;
     }
@@ -114,14 +114,22 @@ public class DoubleParameter implements UserParameter<Double, DoubleComponent> {
   }
 
   @Override
-  public void setValueToComponent(final DoubleComponent component,
+  public void setValueToComponent(final @NotNull DoubleComponent component,
       final @Nullable Double newValue) {
-    component.setText(newValue != null ? format.format(newValue) : "");
+    component.setValue(newValue);
   }
 
   @Override
   public Double getValue() {
     return value;
+  }
+
+  /**
+   * Returns a detached copy of the native display format. Its precision describes rendering,
+   * not a restriction on values accepted by this parameter.
+   */
+  public @NotNull NumberFormat getNumberFormat() {
+    return (NumberFormat) format.clone();
   }
 
   @Override
@@ -164,7 +172,9 @@ public class DoubleParameter implements UserParameter<Double, DoubleComponent> {
 
     } else if (!checkBounds(value)) {
 
-      errorMessages.add(name + " lies outside its bounds: (" + minimum + " ... " + maximum + ')');
+      errorMessages.add(
+          name + " lies outside its bounds: (" + format.format(minimum) + " ... " + format.format(
+              maximum) + ')');
       check = false;
 
     } else {

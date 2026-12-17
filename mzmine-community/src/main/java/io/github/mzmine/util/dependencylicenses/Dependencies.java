@@ -1,5 +1,5 @@
 /*
- * Copyright (c) 2004-2025 The mzmine Development Team
+ * Copyright (c) 2004-2026 The mzmine Development Team
  *
  * Permission is hereby granted, free of charge, to any person
  * obtaining a copy of this software and associated documentation
@@ -40,10 +40,9 @@ import javafx.scene.control.ListView;
 public record Dependencies(List<Dependency> dependencies) {
 
   private static final List<Dependency> other = List.of(
-      new Dependency("TDF Software Development Kit, Bruker Daltonics GmbH & Co.KG",
-          "2.8.7.1-win32-vc141", List.of(), List.of(
-          new ModuleLicense("EULA TDF-SDK (Bruker Daltonics GmbH & Co.KG)",
-              "https://mzio.io/wp-content/uploads/2025/09/tdf_THIRD-PARTY-LICENSE-README.txt"))),
+      new Dependency("TDF Software Development Kit, Bruker Daltonics GmbH & Co.KG", "5.0.4",
+          List.of(), List.of(new ModuleLicense("EULA TDF-SDK (Bruker Daltonics GmbH & Co.KG)",
+          "https://mzio.io/wp-content/uploads/2025/09/tdf_THIRD-PARTY-LICENSE-README.txt"))),
       new Dependency("Baf2Sql Software Development Kit, Bruker Daltonics GmbH & Co.KG", "2.9.0",
           List.of(), List.of(new ModuleLicense("EULA BAF-SDK (Bruker Daltonics GmbH & Co.KG)",
               FileAndPathUtil.resolveInExternalToolsDir("bruker_baf/README.txt")),
@@ -53,10 +52,15 @@ public record Dependencies(List<Dependency> dependencies) {
       // thermo
       new Dependency("ThermoFisher RawFileReader", "", List.of(), List.of(
           new ModuleLicense("SOFTWARE LICENSE AGREEMENT (“License”) FOR RawFileReader",
-              FileAndPathUtil.resolveInExternalToolsDir("thermo_raw_file_parser/THERMO_LICENSE.txt")
-                  .getAbsolutePath()))), new Dependency("Compomics ThermoRawFileParser", "",
+              FileAndPathUtil.resolveInExternalToolsDir("thermo_raw_file_parser/THERMO_LICENSE")))),
+      new Dependency("Compomics ThermoRawFileParser", "",
           List.of("https://github.com/compomics/ThermoRawFileParser"), List.of(
-          new ModuleLicense("Apache-2.0 license", "https://www.apache.org/licenses/LICENSE-2.0"))));
+          new ModuleLicense("Apache-2.0 license", "https://www.apache.org/licenses/LICENSE-2.0"))),
+
+      // agilent
+      new Dependency("Agilent MHDAC_MIDAC", "B.08.00", List.of(), List.of(
+          new ModuleLicense("Agilent MIDAC_MHDAC EULA",
+              FileAndPathUtil.resolveInExternalToolsDir("agilent_bridge/101018 MHDAC EULA.pdf")))));
 
   public static List<Dependency> of(String resourcePath) {
     final ObjectMapper mapper = new ObjectMapper();
