@@ -41,6 +41,7 @@ import io.github.mzmine.modules.tools.siriusapi.SiriusToMzmine;
 import io.github.mzmine.parameters.ParameterSet;
 import io.github.mzmine.parameters.parametertypes.HiddenParameter;
 import io.github.mzmine.taskcontrol.AbstractFeatureListTask;
+import io.github.mzmine.taskcontrol.DelegatedExecution;
 import io.github.mzmine.util.FeatureTableFXUtil;
 import io.github.mzmine.util.FeatureUtils;
 import io.github.mzmine.util.MemoryMapStorage;
@@ -134,6 +135,11 @@ public class SiriusApiFingerIdTask extends AbstractFeatureListTask {
     if (rows.size() <= FEATURE_COUNT_THRESHOLD) {
       return true;
     }
+
+    // decision: dismissing the desktop warning does not authorize a delegated submission.
+    DelegatedExecution.requireUserDecision(
+        "SIRIUS selected %d features. Reduce the selection to %d or fewer, or run in mzmine."
+            .formatted(rows.size(), FEATURE_COUNT_THRESHOLD));
 
     final HiddenParameter<Map<String, Boolean>> optOutParam = ConfigService.getConfiguration()
         .getPreferences().getParameter(MZminePreferences.siriusCountWarningOptOut);

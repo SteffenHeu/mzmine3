@@ -5,6 +5,7 @@ import io.github.mzmine.datamodel.features.ModularFeatureListRow;
 import io.github.mzmine.gui.DesktopService;
 import io.github.mzmine.gui.MZmineDesktop;
 import io.github.mzmine.gui.mainwindow.MZmineTab;
+import io.github.mzmine.javafx.dialogs.DialogLoggerUtil;
 import io.github.mzmine.main.MZmineCore;
 import io.github.mzmine.modules.MZmineRunnableModule;
 import io.github.mzmine.modules.dataprocessing.id_lipidid.common.identification.matched_levels.MatchedLipid;
@@ -20,9 +21,11 @@ import io.github.mzmine.parameters.parametertypes.selectors.FeatureListsSelectio
 import io.github.mzmine.parameters.parametertypes.selectors.FeatureListsSelectionType;
 import io.github.mzmine.project.ProjectService;
 import io.github.mzmine.project.impl.MZmineProjectImpl;
+import io.github.mzmine.taskcontrol.DelegatedExecution;
 import io.github.mzmine.util.ExitCode;
 import java.util.List;
 import java.util.stream.Stream;
+import javafx.scene.control.Alert.AlertType;
 import org.jetbrains.annotations.NotNull;
 import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -58,12 +61,13 @@ class LipidViewsTest {
     final var row = new ModularFeatureListRow(annotated, 1);
     row.addLipidAnnotation(List.of(Mockito.mock(MatchedLipid.class)));
     annotated.addRow(row);
-    parameters.setParameter(selection,
-        new FeatureListsSelection(annotated, new ModularFeatureList("Empty", null)));
+    final var empty = new ModularFeatureList("Empty", null);
+    parameters.setParameter(selection, new FeatureListsSelection(annotated, empty));
     final var desktop = Mockito.mock(MZmineDesktop.class);
     final Class<? extends MZmineTab> view = module == LipidAnnotationSummaryModule.class
         ? LipidAnnotationSummaryTab.class : EquivalentCarbonNumberTab.class;
     try (final var service = Mockito.mockStatic(DesktopService.class);
+        final var alerts = Mockito.mockStatic(DialogLoggerUtil.class);
         final var tabs = Mockito.mockConstruction(view, (_, context) ->
             Assertions.assertSame(annotated, context.arguments().get(2)))) {
       service.when(DesktopService::getDesktop).thenReturn(desktop);
@@ -71,7 +75,33 @@ class LipidViewsTest {
           MZmineCore.runMZmineModule(module, parameters, null).exitCode());
       Assertions.assertEquals(1, tabs.constructed().size());
       Mockito.verify(desktop).addTab(tabs.constructed().getFirst());
+      alerts.verify(() -> DialogLoggerUtil.showDialog(Mockito.eq(AlertType.WARNING),
+          Mockito.anyString(), Mockito.contains(empty.getName()), Mockito.eq(false)));
+      alerts.verifyNoMoreInteractions();
     }
+  }
+
+  /**
+   * @param module lipid view to run without an interactive desktop
+   * @param parameters view settings
+   * @param selection feature lists to inspect
+   */
+  @ParameterizedTest
+  @MethodSource("views")
+  void delegatedWarningsUseSelectionOrderAndStayWithTheJob(
+      final @NotNull Class<? extends MZmineRunnableModule> module,
+      final @NotNull ParameterSet parameters, final @NotNull FeatureListsParameter selection) {
+    final var privateList = new ModularFeatureList("Private sample", null);
+    parameters.setParameter(selection, new FeatureListsSelection(privateList));
+    final var execution = new DelegatedExecution();
+    final var result = execution.call(() -> MZmineCore.runMZmineModule(module, parameters, null));
+    Assertions.assertEquals(ExitCode.ERROR, result.exitCode());
+    Assertions.assertNull(execution.stopReason());
+    final String warning = execution.warning();
+    Assertions.assertNotNull(warning);
+    Assertions.assertTrue(warning.contains("Skipped input 1."));
+    Assertions.assertFalse(warning.contains(privateList.getName()));
+    Assertions.assertNull(new DelegatedExecution().warning());
   }
 
   /**

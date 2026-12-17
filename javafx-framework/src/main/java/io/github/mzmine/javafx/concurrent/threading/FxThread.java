@@ -25,7 +25,11 @@
 package io.github.mzmine.javafx.concurrent.threading;
 
 import io.github.mzmine.gui.DesktopService;
+import io.github.mzmine.taskcontrol.DelegatedExecution;
+import java.util.concurrent.CancellationException;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.FutureTask;
 import java.util.logging.Level;
 import java.util.logging.Logger;
 import javafx.application.Platform;
@@ -120,8 +124,14 @@ public class FxThread {
       return;
     }
 
+    final var execution = DelegatedExecution.current();
+    if (execution != null) {
+      runDelegatedOnFxThreadAndWait(action, execution);
+      return;
+    }
+
     // queue on JavaFX thread and wait for completion
-    final CountDownLatch doneLatch = new CountDownLatch(1);
+    final var doneLatch = new CountDownLatch(1);
     Platform.runLater(() -> {
       try {
         action.run();
@@ -134,6 +144,34 @@ public class FxThread {
       doneLatch.await();
     } catch (InterruptedException e) {
       logger.log(Level.WARNING, e.getMessage(), e);
+    }
+  }
+
+  /**
+   * @param action delegated action that needs the JavaFX thread
+   * @param execution job scope to preserve across the thread handoff
+   */
+  private static void runDelegatedOnFxThreadAndWait(final @NotNull Runnable action,
+      final @NotNull DelegatedExecution execution) {
+    final var pending = new FutureTask<>(() -> execution.call(() -> {
+      action.run();
+      return null;
+    }));
+    Platform.runLater(pending);
+
+    try {
+      pending.get();
+    } catch (InterruptedException interrupted) {
+      // decision: skip a queued callback and let an already-running callback unwind on JavaFX.
+      pending.cancel(false);
+      Thread.currentThread().interrupt();
+      throw new CancellationException("Interrupted while waiting for the delegated JavaFX action");
+    } catch (ExecutionException failed) {
+      switch (failed.getCause()) {
+        case RuntimeException exception -> throw exception;
+        case Error error -> throw error;
+        case null, default -> throw new IllegalStateException(failed);
+      }
     }
   }
 
