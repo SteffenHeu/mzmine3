@@ -27,10 +27,12 @@ package io.github.mzmine.parameters.parametertypes.combonested;
 
 import io.github.mzmine.parameters.Parameter;
 import io.github.mzmine.parameters.ParameterSet;
+import io.github.mzmine.parameters.ParameterUtils;
 import io.github.mzmine.parameters.UserParameter;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeMap;
 import org.jetbrains.annotations.NotNull;
 import org.jetbrains.annotations.Nullable;
@@ -111,6 +113,26 @@ public class NestedComboParameter implements UserParameter<NestedCombo, NestedCo
             showNestedParamsOnStart, prefWidth);
     if (value != null) copy.setValue(new NestedCombo(clonedChoices, value.getCurrentChoice()));
     return copy;
+  }
+
+  /**
+   * @param other parameter to compare with this one
+   * @return whether the selected choice and its active settings are equal
+   */
+  @Override
+  public boolean valueEquals(final @Nullable Parameter<?> other) {
+    if (!(other instanceof NestedComboParameter combo)) {
+      return false;
+    }
+    if (value == null || combo.value == null) {
+      return value == combo.value;
+    }
+    final String choice = value.getCurrentChoice();
+    if (!Objects.equals(choice, combo.value.getCurrentChoice())) {
+      return false;
+    }
+    return choice == null || ParameterUtils.equalValues(value.getCurrentChoiceParameterSet(),
+        combo.value.getCurrentChoiceParameterSet(), false, false);
   }
 
   @Override
