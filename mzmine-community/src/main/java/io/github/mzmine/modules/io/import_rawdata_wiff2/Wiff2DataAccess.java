@@ -389,6 +389,8 @@ public class Wiff2DataAccess implements AutoCloseable {
     if (Double.compare(isolationTarget, 0) != 0
         && Double.compare(isolationWindow.getLowerOffset(), 0) != 0) {
       // ZENO SWATH: isolation offset and isolation target set.
+      // The API returns absolute m/z limits here, although its documentation describes offsets from
+      // the target. Verified with ZenoTOF SWATH data against the mzML of the same acquisition.
       return new DIAMsMsInfoImpl(averageCe, null, experiment.getMsLevel(), activationMethod,
           Range.closed(isolationWindow.getLowerOffset(), isolationWindow.getUpperOffset()));
     }
